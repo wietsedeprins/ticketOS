@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "ticketos-local",
+      "credentials": [
+        {
+          "accessKey": "ticketos-local",
+          "secretKey": "ticketos-local-secret"
+        }
+      ],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    }
+  ]
+}

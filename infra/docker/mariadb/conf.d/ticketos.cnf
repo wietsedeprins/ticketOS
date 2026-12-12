@@ -1,0 +1,9 @@
+[mariadb]
+character-set-server = utf8mb4
+collation-server = utf8mb4_unicode_ci
+default-time-zone = '+00:00'
+sql_mode = STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION,NO_ZERO_DATE,NO_ZERO_IN_DATE
+default-storage-engine = InnoDB
+innodb_buffer_pool_size = 256M
+max_connections = 200
+skip-name-resolve

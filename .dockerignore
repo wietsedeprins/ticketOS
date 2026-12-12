@@ -1,0 +1,18 @@
+# Build context is the repository root (Dockerfiles live in infra/docker).
+.git
+**/node_modules
+**/.dart_tool
+**/build
+**/dist
+apps/mobile
+backend/vendor
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/storage/logs/*
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/bootstrap/cache/*.php
+backend/.phpunit.cache
+.env
