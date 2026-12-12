@@ -129,8 +129,8 @@ Flutter 3.50.3.
 | 25 | `flutter analyze` | host | 0 | **PASS** — No issues found |
 | 26 | `flutter test` | host | 0 | **PASS** — 8 tests (na fix van een echte retry-bug, zie §8) |
 | 27 | `dart format lib test` | host | 0 | **PASS** |
-| 28 | `docker build --target production …` | sandbox | 1 | **BLOCKED (sandbox)** — `composer install` in de build kan GitHub-downloads niet bereiken (TLS-interceptie/403 van de sandboxproxy). Wordt gebouwd en gestart in CI-job `docker` |
-| 29 | GitHub Actions-workflows | GitHub | — | zie §9 (status na push) |
+| 28 | `docker build --target production …` | sandbox | 1 | **BLOCKED in sandbox** (Composer-downloads van GitHub geblokkeerd door de sandboxproxy) — **PASS in CI** (job `docker`: image gebouwd en `php artisan --version` → Laravel 13.46.0) |
+| 29 | GitHub Actions: Backend, Frontend, Mobile, Docker | GitHub-hosted `ubuntu-24.04` | 0 | **PASS** op `bee6a70` (zie §9); eerste run op `ea752e6`: Docker **FAIL** → opgelost |
 | 30 | Flutter build voor iOS/Android-toestel | — | — | **NOT RUN** — geen Android SDK/Xcode in deze omgeving |
 
 ## 6. Docker-instructies
@@ -172,9 +172,24 @@ servicecredentials (MariaDB, S3) staan in `docs/LOCAL_DEVELOPMENT.md` §5.
 
 ## 9. Git, push en PR
 
-Branch, commit, push en PR worden in de afsluitende commit van deze sprint
-in dit rapport bijgewerkt met de werkelijke resultaten (inclusief
-CI-status).
+- **Branch:** `claude/zealous-cerf-2dbawz` → `origin` (push bevestigd)
+- **Commits:** `50c4a05` backend · `9bc1830` docker · `52cddf9` frontend ·
+  `d8ed0b3` mobile · `a91feba` ci · `ea752e6` docs · `bee6a70` ci-fix ·
+  plus deze rapportupdate
+- **PR:** https://github.com/wietsedeprins/ticketOS/pull/1 (open, mergeable;
+  niet gemerged — merge vraagt akkoord van de eigenaar)
+- **CI op `bee6a70`:** Backend ✅ (composer validate/audit, OpenAPI-lint,
+  Pint, migrate/rollback/migrate, 58 tests) · Frontend ✅ (npm audit, lint,
+  typecheck, tests, build) · Mobile ✅ (format, analyze, test) · Docker ✅
+  (compose vanaf schone checkout, alle 9 services healthy, migraties op
+  lege DB, smoke tests incl. queue, 58 tests in de container, productie-
+  image gebouwd en gestart)
+- **CI-fout onderweg:** run op `ea752e6` — job Docker faalde: images werden
+  gebouwd vóór `HOST_UID`/`HOST_GID` in `.env` stonden, waardoor de
+  container-user (UID 1000) niet in de checkout (UID 1001) kon schrijven
+  (`vendor does not exist and could not be created`). Oplossing in
+  `bee6a70`: omgeving voorbereiden vóór de build. De lokale handleiding had
+  de juiste volgorde al.
 
 ## 10. Open punten en risico's
 
@@ -187,5 +202,4 @@ CI-status).
 | 5 | GitHub Actions gepind op major tags, niet op SHA | Supply-chain-risico | SHA-pinning via Dependabot/Renovate in Sprint 1 |
 | 6 | 5 *moderate* npm-advisories in dev-tooling (`@vue/test-utils` → `js-beautify` → `glob`/`minimatch`) | Alleen dev/test, niet in bundles | Opvolgen via Dependabot; geen `--force`-fix (breaking) |
 | 7 | Aparte sprintbranch niet mogelijk | Werkwijze vraagt sprintbranch | Deze sessie mag enkel naar `claude/zealous-cerf-2dbawz` pushen |
-| 8 | Productie-image niet lokaal gebouwd in de sandbox | — | Gebouwd en gestart in CI-job `docker` |
-| 9 | Audit-triggers vereisen `TRIGGER`-privilege bij migratie | Productie-DB-rechten | Opnemen in deploymentrunbook (ADR-0007) |
+| 8 | Audit-triggers vereisen `TRIGGER`-privilege bij migratie | Productie-DB-rechten | Opnemen in deploymentrunbook (ADR-0007) |
