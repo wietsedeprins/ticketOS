@@ -24,17 +24,17 @@ jobs:
       - name: Validate compose file
         run: docker compose config --quiet
 
-      - name: Build images
-        run: |
-          docker compose build
-          docker build --target production -f infra/docker/php/Dockerfile -t ticketos/backend:ci .
-
-      - name: Prepare environment (fresh clone)
+      - name: Prepare environment (fresh clone; before the build so the image user matches the runner UID)
         run: |
           cp .env.example .env
           echo "HOST_UID=$(id -u)" >> .env
           echo "HOST_GID=$(id -g)" >> .env
           cp backend/.env.example backend/.env
+
+      - name: Build images
+        run: |
+          docker compose build
+          docker build --target production -f infra/docker/php/Dockerfile -t ticketos/backend:ci .
 
       - name: Start stack and wait for health checks
         run: |
