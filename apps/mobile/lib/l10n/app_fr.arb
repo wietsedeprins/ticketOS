@@ -1,0 +1,12 @@
+{
+  "@@locale": "fr",
+  "appTitle": "TicketOS",
+  "systemStatusTitle": "État du système",
+  "statusLoading": "Vérification de la connexion…",
+  "statusOperational": "L'API est opérationnelle",
+  "statusApiVersion": "Version de l'API {version}",
+  "statusUnreachable": "L'API n'est pas joignable. Vérifiez votre connexion.",
+  "statusErrorWithReference": "Une erreur s'est produite. Référence : {reference}",
+  "retry": "Réessayer",
+  "onlineModeNotice": "Mode en ligne. Le scan hors ligne d'urgence arrive au Sprint 4."
+}

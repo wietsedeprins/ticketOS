@@ -1,0 +1,12 @@
+{
+  "@@locale": "nl",
+  "appTitle": "TicketOS",
+  "systemStatusTitle": "Systeemstatus",
+  "statusLoading": "Verbinding controleren…",
+  "statusOperational": "API is operationeel",
+  "statusApiVersion": "API-versie {version}",
+  "statusUnreachable": "De API is niet bereikbaar. Controleer je verbinding.",
+  "statusErrorWithReference": "Er ging iets mis. Referentie: {reference}",
+  "retry": "Opnieuw proberen",
+  "onlineModeNotice": "Online modus. Offline noodscanning volgt in Sprint 4."
+}
