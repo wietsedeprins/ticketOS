@@ -1,0 +1,29 @@
+# Secrets / local configuration — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Databases, dumps, logs
+*.sql.gz
+*.dump
+*.sqlite
+*.sqlite3
+*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
