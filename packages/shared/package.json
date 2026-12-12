@@ -1,0 +1,19 @@
+{
+  "name": "@ticketos/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared API client, typed DTOs, i18n and UI building blocks for TicketOS web apps",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles/base.css"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "vue": "^3.5.47",
+    "vue-i18n": "^11.4.29"
+  }
+}
