@@ -1,0 +1,212 @@
+openapi: 3.1.0
+info:
+  title: TicketOS API
+  version: 1.0.0-sprint0
+  summary: Multi-tenant ticketing platform API (v1).
+  description: |
+    Contract source for the TicketOS REST API (`/api/v1`). Conventions are
+    described in `docs/TICKETOS_API.md`:
+
+    - JSON request/response bodies; success responses use the `data` / `meta`
+      envelope, errors use the `error` envelope.
+    - Every response carries an `X-Correlation-ID` header. Clients may send
+      their own (8–64 chars, `[A-Za-z0-9._:-]`); invalid values are replaced.
+    - Responses are localized (NL/FR/EN) through `Accept-Language`.
+    - Breaking changes require a new major version.
+
+    Sprint 0 only exposes operational endpoints. Business endpoints are added
+    from Sprint 1 onwards.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Local Docker environment
+tags:
+  - name: Operations
+    description: Liveness and readiness probes.
+paths:
+  /health:
+    get:
+      tags: [Operations]
+      operationId: getHealth
+      summary: Liveness probe
+      description: Returns 200 as long as the application can serve requests. Does not check dependencies.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Application is alive.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: object
+                    required: [status, service, api_version, time]
+                    properties:
+                      status:
+                        type: string
+                        enum: [ok]
+                      service:
+                        type: string
+                        example: ticketos-api
+                      api_version:
+                        type: string
+                        example: v1
+                      time:
+                        type: string
+                        format: date-time
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /health/ready:
+    get:
+      tags: [Operations]
+      operationId: getReadiness
+      summary: Readiness probe
+      description: |
+        Checks the dependencies needed to serve traffic (database, Redis,
+        object storage). Returns 503 when a critical dependency fails and
+        reports `degraded` when only a non-critical dependency fails. Never
+        exposes hostnames, credentials or error messages.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Ready to serve traffic (status `ok` or `degraded`).
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+        '503':
+          description: A critical dependency is unavailable.
+          headers:
+            X-Correlation-ID:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+components:
+  parameters:
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      description: Optional client-supplied correlation ID for end-to-end tracing.
+      schema:
+        type: string
+        pattern: '^[A-Za-z0-9][A-Za-z0-9._:-]{7,63}$'
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      description: Preferred response language (nl, fr or en).
+      schema:
+        type: string
+        example: nl-BE,nl;q=0.9,en;q=0.8
+  headers:
+    CorrelationId:
+      description: Correlation ID of this request (echoed or generated).
+      schema:
+        type: string
+  responses:
+    TooManyRequests:
+      description: Rate limit exceeded.
+      headers:
+        Retry-After:
+          description: Seconds until a new request is allowed.
+          schema:
+            type: integer
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    Meta:
+      type: object
+      required: [correlation_id]
+      properties:
+        correlation_id:
+          type: string
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, details, correlation_id]
+          properties:
+            code:
+              type: string
+              description: Stable machine-readable error code.
+              examples: [not_found, validation_failed, inventory_unavailable]
+            message:
+              type: string
+              description: Localized, human-readable message safe to display.
+            details:
+              type: object
+              additionalProperties: true
+              description: Extra structured information, e.g. `fields` for validation errors.
+            correlation_id:
+              type: string
+    CheckResult:
+      type: object
+      required: [status, critical, duration_ms]
+      properties:
+        status:
+          type: string
+          enum: [ok, fail]
+        critical:
+          type: boolean
+        duration_ms:
+          type: number
+    ReadinessResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [status, checks, time]
+          properties:
+            status:
+              type: string
+              enum: [ok, degraded, fail]
+            checks:
+              type: object
+              additionalProperties:
+                $ref: '#/components/schemas/CheckResult'
+            time:
+              type: string
+              format: date-time
+        meta:
+          $ref: '#/components/schemas/Meta'
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: User access token (authentication strategy is decided in Sprint 1, see ADR-0004).
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Scoped organization API credential for server integrations.
+security:
+  - bearerAuth: []

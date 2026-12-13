@@ -1,0 +1,15 @@
+{
+  "@@locale": "en",
+  "appTitle": "TicketOS",
+  "systemStatusTitle": "System status",
+  "statusLoading": "Checking connection…",
+  "statusOperational": "API is operational",
+  "@statusOperational": { "description": "Shown when GET /api/v1/health succeeds" },
+  "statusApiVersion": "API version {version}",
+  "@statusApiVersion": { "placeholders": { "version": { "type": "String" } } },
+  "statusUnreachable": "The API is not reachable. Check your connection.",
+  "statusErrorWithReference": "Something went wrong. Reference: {reference}",
+  "@statusErrorWithReference": { "placeholders": { "reference": { "type": "String" } } },
+  "retry": "Try again",
+  "onlineModeNotice": "Online mode. Offline emergency scanning arrives in Sprint 4."
+}

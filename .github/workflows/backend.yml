@@ -1,0 +1,100 @@
+name: Backend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  test:
+    name: Lint & test (PHP 8.4, MariaDB 11.4, Redis 7.4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: ticketos
+          MARIADB_USER: ticketos
+          MARIADB_PASSWORD: ticketos-ci
+          MARIADB_ROOT_PASSWORD: ticketos-ci-root
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s --health-timeout=3s --health-retries=20
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USERNAME: ticketos
+      DB_PASSWORD: ticketos-ci
+      REDIS_HOST: 127.0.0.1
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, redis, pcntl, zip, sodium
+          coverage: none
+          tools: composer:v2
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Validate composer files
+        run: composer validate --strict
+
+      - name: Security audit (dependencies)
+        run: composer audit
+
+      - name: OpenAPI contract lint
+        env:
+          REDOCLY_TELEMETRY: 'off'
+        run: npx --yes @redocly/cli@2.91.0 lint openapi/v1.yaml
+
+      - name: Code style (Pint)
+        run: vendor/bin/pint --test
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+          mysql -h 127.0.0.1 -uroot -pticketos-ci-root -e "CREATE DATABASE ticketos_testing CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; GRANT ALL ON ticketos_testing.* TO 'ticketos'@'%';"
+
+      - name: Migrations on an empty database (up, rollback, up)
+        env:
+          HEALTH_STORAGE_DISK: local
+        run: |
+          php artisan migrate --force
+          php artisan migrate:rollback --force
+          php artisan migrate --force
+
+      - name: Test suite
+        run: php artisan test

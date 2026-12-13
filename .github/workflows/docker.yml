@@ -1,0 +1,71 @@
+name: Docker
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compose:
+    name: Compose stack from a fresh clone + smoke tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Validate compose file
+        run: docker compose config --quiet
+
+      - name: Prepare environment (fresh clone; before the build so the image user matches the runner UID)
+        run: |
+          cp .env.example .env
+          echo "HOST_UID=$(id -u)" >> .env
+          echo "HOST_GID=$(id -g)" >> .env
+          cp backend/.env.example backend/.env
+
+      - name: Build images
+        run: |
+          docker compose build
+          docker build --target production -f infra/docker/php/Dockerfile -t ticketos/backend:ci .
+
+      - name: Start stack and wait for health checks
+        run: |
+          docker compose up -d --wait --wait-timeout 300 || (docker compose ps -a; docker compose logs --tail=200; exit 1)
+          docker compose ps
+
+      - name: Migrations on an empty database
+        run: |
+          grep -qE '^APP_KEY=base64:' backend/.env
+          docker compose exec -T app php artisan migrate --force
+
+      - name: Smoke tests
+        run: |
+          set -euo pipefail
+          curl -fsS http://127.0.0.1:8080/api/v1/health | tee /dev/stderr | grep -q '"status":"ok"'
+          curl -fsS http://127.0.0.1:8080/api/v1/health/ready | tee /dev/stderr | grep -q '"status":"ok"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/api/v1/does-not-exist)" = "404"
+          docker compose exec -T app php artisan ticketos:queue-smoke --timeout=30
+          curl -fsS http://127.0.0.1:5173/ | grep -q '<div id="app">'
+          curl -fsS http://127.0.0.1:5174/api/v1/health | grep -q '"status":"ok"'
+
+      - name: Backend test suite inside the container
+        run: docker compose exec -T app php artisan test
+
+      - name: Production image starts and serves PHP
+        run: docker run --rm --entrypoint php ticketos/backend:ci artisan --version
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail=300
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
