@@ -202,7 +202,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: User access token (authentication strategy is decided in Sprint 1, see ADR-0004).
+      description: User access token (Laravel Sanctum, implemented in Sprint 1; see ADR-0004).
     apiKey:
       type: apiKey
       in: header

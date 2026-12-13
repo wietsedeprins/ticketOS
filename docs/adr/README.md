@@ -11,7 +11,7 @@ stilzwijgend gemaakt, maar via een ADR.
 | [0001](0001-modular-monolith.md) | Modular monolith in Laravel | Accepted (baseline) |
 | [0002](0002-tenancy-strategy.md) | Tenantstrategie: shared schema + `organization_id` | Accepted (baseline), uitwerking Sprint 1 |
 | [0003](0003-api-conventions.md) | REST API: versionering, envelopes, foutcodes, correlation ID | Accepted |
-| [0004](0004-authentication.md) | Authenticatie gebruikers, mobiel en integraties | **Proposed** — beslissing vóór Sprint 1 |
+| [0004](0004-authentication.md) | Authenticatie gebruikers, mobiel en integraties | Accepted (2026-12-13) — Sanctum, geen SSO bij lancering |
 | [0005](0005-queues-and-scheduling.md) | Queues en scheduler op Redis | Accepted |
 | [0006](0006-object-storage.md) | S3-compatibele objectopslag | Accepted (provider open) |
 | [0007](0007-logging-and-observability.md) | Gestructureerde logs, correlation ID, health probes | Accepted |
