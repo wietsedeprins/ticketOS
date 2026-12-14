@@ -16,6 +16,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $organization_id
  * @property int|null $actor_user_id
  * @property ActorType $actor_type
+ * @property int|null $support_session_id
+ * @property int|null $actor_credential_id
  * @property string $action
  * @property string|null $target_type
  * @property string|null $target_id

@@ -11,6 +11,11 @@ updates:
     directory: /
     schedule: { interval: weekly }
     open-pull-requests-limit: 5
+    ignore:
+      # typescript-eslint does not support TypeScript 7 yet; the TS 7 bump broke
+      # the frontend lint job. Remove once typescript-eslint supports TS 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: pub
     directory: /apps/mobile
     schedule: { interval: weekly }

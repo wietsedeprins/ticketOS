@@ -1,7 +1,8 @@
 # ADR-0004: Authenticatie voor web, mobiel en integraties
 
-- **Status:** **Proposed** — beslissing van de producteigenaar nodig vóór Sprint 1
-- **Datum:** 2026-12-12
+- **Status:** Accepted
+- **Datum:** 2026-12-12 (voorgesteld), 2026-12-13 (aanvaard)
+- **Beslissers:** producteigenaar
 - **Gerelateerd:** Architecture §10, §14, §17 ("OIDC-provider versus first-party auth" staat expliciet open); API §2
 
 ## Context
@@ -15,7 +16,11 @@ localStorage.
 Sprint 0 implementeert **geen** authenticatie; de OpenAPI-spec declareert
 alleen `bearerAuth` en `apiKey` als placeholder.
 
-## Voorstel
+## Beslissing
+
+Aanvaard door de producteigenaar op 2026-12-13: Sanctum first-party
+als start, **geen SSO bij lancering**.
+
 
 1. **Webapps:** first-party sessie-authenticatie met Laravel Sanctum
    (stateful, HttpOnly + Secure + SameSite cookies, CSRF-bescherming),
@@ -35,11 +40,13 @@ alleen `bearerAuth` en `apiKey` als placeholder.
 
 | Optie | Voordelen | Nadelen |
 | --- | --- | --- |
-| Sanctum first-party (voorstel) | eenvoudig, Laravel-native, geen extra infra | SSO later apart toevoegen |
+| Sanctum first-party (gekozen) | eenvoudig, Laravel-native, geen extra infra | SSO later apart toevoegen |
 | Laravel Passport (OAuth2-server) | volledige OAuth2-flows voor derden | complexer, meer onderhoud |
 | Externe OIDC-provider | SSO, MFA en beheer out-of-the-box | extra component/kosten, afhankelijkheid, EU-hosting te regelen |
 
-## Te beslissen door de eigenaar
+## Gevolgen
 
-- Akkoord met Sanctum first-party als start?
-- Is SSO voor organisatoren een lanceringsvereiste?
+- Sprint 1 implementeert Laravel Sanctum (webcookies + mobiele tokens met
+  refresh-rotatie), `api_credentials` en TOTP-MFA voor platformbeheer.
+- SSO/OIDC is geen lanceringsvereiste. Wordt het later gevraagd, dan komt
+  er een nieuwe ADR; het datamodel houdt die optie open.

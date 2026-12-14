@@ -9,6 +9,7 @@ return [
     'too_many_requests' => 'Te veel verzoeken. Probeer het later opnieuw.',
     'bad_request' => 'Het verzoek kon niet worden verwerkt.',
     'conflict' => 'Het verzoek is in strijd met de huidige toestand van de resource.',
+    'csrf_token_mismatch' => 'Je sessie is verlopen. Probeer het opnieuw.',
     'service_unavailable' => 'De dienst is tijdelijk niet beschikbaar.',
     'http_error' => 'Het verzoek kon niet worden voltooid.',
     'internal_error' => 'Er is een onverwachte fout opgetreden. Probeer het later opnieuw.',

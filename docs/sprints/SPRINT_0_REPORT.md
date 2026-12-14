@@ -195,7 +195,7 @@ servicecredentials (MariaDB, S3) staan in `docs/LOCAL_DEVELOPMENT.md` §5.
 
 | # | Punt | Impact | Voorstel |
 | --- | --- | --- | --- |
-| 1 | **ADR-0004 authenticatie staat op Proposed** | Blokkeert Sprint 1 | Eigenaar beslist (voorstel: Sanctum first-party + kortlevende mobiele tokens + `api_credentials`) |
+| 1 | ~~ADR-0004 authenticatie op Proposed~~ | — | **Opgelost 2026-12-13:** aanvaard — Sanctum first-party, geen SSO bij lancering |
 | 2 | Larastan/PHPStan niet toegevoegd | Minder statische analyse | Installatie faalde in de sandbox (GitHub-downloads geblokkeerd); toevoegen in Sprint 1 vanaf een normale machine of via CI |
 | 3 | PHP-extensies `intl` en `bcmath` ontbreken in de basisimage | Nodig voor valuta-/getalnotatie | `install-php-extensions intl bcmath` toevoegen wanneer nodig (ADR-0008) |
 | 4 | `users`-tabel is nog Laravel-standaard | Database §2 vraagt `public_id`, `status`, `locale`, MFA-velden | Sprint 1 (Identity) |

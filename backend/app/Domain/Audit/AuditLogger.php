@@ -27,6 +27,8 @@ final class AuditLogger
             'organization_id' => $entry->organizationId,
             'actor_user_id' => $entry->actorUserId,
             'actor_type' => $entry->actorType,
+            'support_session_id' => $entry->supportSessionId,
+            'actor_credential_id' => $entry->actorCredentialId,
             'action' => $entry->action,
             'target_type' => $entry->targetType,
             'target_id' => $entry->targetId,

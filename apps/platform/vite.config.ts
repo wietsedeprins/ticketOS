@@ -14,6 +14,8 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': { target: apiTarget, changeOrigin: true },
+      // Sanctum CSRF handshake for the cookie session (ADR-0004).
+      '/sanctum': { target: apiTarget, changeOrigin: true },
     },
   },
   preview: { port: 5175, strictPort: true },

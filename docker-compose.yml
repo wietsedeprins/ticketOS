@@ -101,6 +101,9 @@ services:
       MARIADB_USER: ticketos
       MARIADB_PASSWORD: ticketos-local-only
       MARIADB_ROOT_PASSWORD: ticketos-root-local-only
+      # Run mariadb-upgrade automatically when the image is newer than the data
+      # volume (e.g. after a Dependabot bump), so existing volumes keep working.
+      MARIADB_AUTO_UPGRADE: "1"
       TZ: UTC
     ports:
       - "127.0.0.1:${DB_FORWARD_PORT:-33060}:3306"

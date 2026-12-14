@@ -9,6 +9,7 @@ return [
     'too_many_requests' => 'Too many requests. Please try again later.',
     'bad_request' => 'The request could not be processed.',
     'conflict' => 'The request conflicts with the current state of the resource.',
+    'csrf_token_mismatch' => 'Your session has expired. Please try again.',
     'service_unavailable' => 'The service is temporarily unavailable.',
     'http_error' => 'The request could not be completed.',
     'internal_error' => 'An unexpected error occurred. Please try again later.',
