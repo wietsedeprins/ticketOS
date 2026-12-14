@@ -9,6 +9,7 @@ return [
     'too_many_requests' => 'Trop de requêtes. Veuillez réessayer plus tard.',
     'bad_request' => "La requête n'a pas pu être traitée.",
     'conflict' => "La requête est en conflit avec l'état actuel de la ressource.",
+    'csrf_token_mismatch' => 'Votre session a expiré. Veuillez réessayer.',
     'service_unavailable' => 'Le service est temporairement indisponible.',
     'http_error' => "La requête n'a pas pu aboutir.",
     'internal_error' => "Une erreur inattendue s'est produite. Veuillez réessayer plus tard.",

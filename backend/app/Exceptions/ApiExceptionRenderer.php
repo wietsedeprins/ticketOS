@@ -61,6 +61,8 @@ final class ApiExceptionRenderer
         [$code, $key] = match ($status) {
             400 => ['bad_request', 'errors.bad_request'],
             409 => ['conflict', 'errors.conflict'],
+            // Laravel's TokenMismatchException (stale Sanctum CSRF cookie).
+            419 => ['csrf_token_mismatch', 'errors.csrf_token_mismatch'],
             503 => ['service_unavailable', 'errors.service_unavailable'],
             default => $status >= 500
                 ? ['internal_error', 'errors.internal_error']
