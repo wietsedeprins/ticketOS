@@ -74,6 +74,7 @@ Gebruik correcte HTTP-statuscodes: 200, 201, 202, 204, 400, 401, 403,
 
 ### Scopes (voorbeelden)
 
+-   `organization:read` (Sprint 1: organisatieprofiel en `GET /integration/whoami`)
 -   `events:read`, `events:write`
 -   `tickets:read`, `tickets:write`
 -   `orders:read`, `orders:create`
@@ -85,6 +86,15 @@ Gebruik correcte HTTP-statuscodes: 200, 201, 202, 204, 400, 401, 403,
 
 Least privilege is verplicht. Financiële mutaties vereisen afzonderlijke
 scopes en eventueel aanvullende goedkeuring.
+
+Implementatie Sprint 1 (ADR-0004, ADR-0011): webapps gebruiken een
+Sanctum-sessiecookie met CSRF (`GET /sanctum/csrf-cookie`, header
+`X-XSRF-TOKEN`), de mobiele app kortlevende bearer tokens met
+refresh-rotatie (`POST /auth/tokens`, `POST /auth/tokens/refresh`),
+integraties de header `X-API-Key`. Routes zonder expliciete scope
+weigeren API-keys (default deny). Het volledige contract staat in
+`backend/openapi/v1.yaml`; rollen en rechten in
+`docs/security/ROLE_PERMISSION_MATRIX.md`.
 
 ## 3. Endpointstructuur
 

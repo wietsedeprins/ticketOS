@@ -9,15 +9,19 @@ HTTP to use-cases.
 | Module         | Status / sprint |
 | -------------- | --------------- |
 | Audit          | Sprint 0 — append-only `audit_logs`, `AuditLogger` |
-| Identity       | Sprint 1 |
-| Organizations  | Sprint 1 (tenancy) |
+| Identity       | Sprint 1 — accounts, verification, password reset, MFA (TOTP), mobile tokens |
+| Organizations  | Sprint 1 — organizations, memberships, invitations, member export |
+| Authorization  | Sprint 1 — permission catalog, roles, least-privilege assignment |
+| Tenancy        | Sprint 1 — request-scoped `TenantContext`, `BelongsToOrganization` scope |
+| ApiCredentials | Sprint 1 — scoped, hashed API keys with rotation and revocation |
+| SupportAccess  | Sprint 1 — audited platform support sessions |
 | Events         | Sprint 2 |
 | Ticketing      | Sprint 2 |
 | Inventory      | Sprint 2 |
 | Orders         | Sprint 3 |
 | Payments       | Sprint 3 |
 | Customers      | Sprint 3 |
-| Access         | Sprint 4 |
+| Access         | Sprint 4 — access control and scanning (not RBAC: see Authorization) |
 | Finance        | Sprint 5 |
 | Platform       | Sprint 5 |
 | Invoicing      | Sprint 5 |

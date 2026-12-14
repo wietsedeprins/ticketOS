@@ -9,7 +9,7 @@ stilzwijgend gemaakt, maar via een ADR.
 | ADR | Titel | Status |
 | --- | ----- | ------ |
 | [0001](0001-modular-monolith.md) | Modular monolith in Laravel | Accepted (baseline) |
-| [0002](0002-tenancy-strategy.md) | Tenantstrategie: shared schema + `organization_id` | Accepted (baseline), uitwerking Sprint 1 |
+| [0002](0002-tenancy-strategy.md) | Tenantstrategie: shared schema + `organization_id` | Accepted (baseline), uitgewerkt in Sprint 1 (ADR-0011) |
 | [0003](0003-api-conventions.md) | REST API: versionering, envelopes, foutcodes, correlation ID | Accepted |
 | [0004](0004-authentication.md) | Authenticatie gebruikers, mobiel en integraties | Accepted (2026-12-13) — Sanctum, geen SSO bij lancering |
 | [0005](0005-queues-and-scheduling.md) | Queues en scheduler op Redis | Accepted |
@@ -18,3 +18,4 @@ stilzwijgend gemaakt, maar via een ADR.
 | [0008](0008-local-environment.md) | Lokale omgeving: Docker Compose | Accepted |
 | [0009](0009-frontend-workspace.md) | Frontend: npm workspaces met drie apps + shared | Accepted |
 | [0010](0010-tests-on-mariadb.md) | Backendtests draaien op MariaDB | Accepted |
+| [0011](0011-identity-rbac-and-support-mode.md) | Uitwerking identity, RBAC, API-keys en supportmodus (Sprint 1) | Proposed — wacht op goedkeuring |

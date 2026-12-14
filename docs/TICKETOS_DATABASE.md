@@ -72,6 +72,43 @@ tot organisatie of event.
 
 Bewaar alleen hash van secret; toon secret één keer bij creatie.
 
+### Sprint 1-aanvullingen (ADR-0011, status Proposed)
+
+De migraties `2026_12_14_000100` t/m `000700` implementeren de tabellen
+hierboven met deze aanvullingen:
+
+-   `users`: + `mfa_secret` (versleuteld), `mfa_confirmed_at`,
+    `mfa_recovery_codes` (versleuteld; bcrypt-hashes).
+-   `organizations`: + `created_by`; `settings_json.security.require_mfa`.
+-   `organization_memberships`: + `public_id`, `kind`
+    (`staff`/`partner`/`external_seller`).
+-   `permissions`: + `scope_type`, `event_scopable`, `staff_only`.
+-   `roles`: + `public_id`, `description`, `is_system`; uniek
+    `(organization_scope, key)` via de gegenereerde kolom
+    `organization_scope` (NULL wordt 0).
+-   `membership_roles`: + `assigned_by`; uniek
+    `(membership_id, role_id, event_scope)`; `event_id` krijgt een
+    foreign key zodra `events` bestaat (Sprint 2).
+-   **Nieuw** `user_platform_roles`: `user_id`, `role_id`, `granted_by`;
+    uniek paar.
+-   **Nieuw** `organization_invitations`: `public_id`, `organization_id`,
+    `email`, `kind`, `token_hash` (SHA-256, uniek), `status`,
+    `invited_by`, `expires_at`, `accepted_at`/`accepted_by`,
+    `revoked_at`/`revoked_by`; plus `organization_invitation_roles`.
+-   `api_credentials`: + `public_id`, `rate_limit_per_minute`,
+    `created_by`, `rotated_from_id`, `revoked_by`.
+-   **Nieuw** `refresh_tokens`: `user_id`, `family_id`, `token_hash`,
+    `access_token_id`, `device_name`, `expires_at`, `used_at`,
+    `revoked_at`.
+-   **Nieuw** `personal_access_tokens` (Laravel Sanctum).
+-   **Nieuw** `data_exports`: `public_id`, `organization_id`,
+    `requested_by`, `type`, `status`, `storage_path`, `row_count`,
+    `completed_at`, `expires_at`.
+-   `support_sessions` (§13): + `public_id`, `access_level`,
+    `end_reason`.
+-   `audit_logs` (§13): + `support_session_id`, `actor_credential_id`;
+    foreign key op `organization_id`.
+
 ## 3. Organisatieconfiguratie en branding
 
 ### `organization_domains`
