@@ -62,7 +62,7 @@ final class GenerateMemberExport implements ShouldQueue
                     fputcsv($handle, [
                         $membership->public_id,
                         self::safeCell($membership->user->name),
-                        $membership->user->email,
+                        self::safeCell($membership->user->email),
                         $membership->kind->value,
                         $membership->status->value,
                         $membership->roles->pluck('key')->unique()->implode(' '),
