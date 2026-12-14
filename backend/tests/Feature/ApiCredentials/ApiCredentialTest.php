@@ -45,7 +45,8 @@ final class ApiCredentialTest extends TestCase
     {
         [$id, $key] = $this->createKey(['organization:read', 'events:read']);
 
-        $this->assertMatchesRegularExpression('/^tkos_live_[A-Za-z0-9]{12}_[A-Za-z0-9]{48}$/', $key);
+        $environment = preg_quote((string) config('ticketos.api_credentials.key_environment'), '/');
+        $this->assertMatchesRegularExpression('/^tkos_'.$environment.'_[A-Za-z0-9]{12}_[A-Za-z0-9]{48}$/', $key);
         $credential = ApiCredential::query()->where('public_id', $id)->firstOrFail();
         [, , $prefix, $secret] = explode('_', $key);
         $this->assertSame($prefix, $credential->key_prefix);
