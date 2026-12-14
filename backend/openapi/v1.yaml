@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: TicketOS API
-  version: 1.0.0-sprint0
+  version: 1.0.0-sprint1
   summary: Multi-tenant ticketing platform API (v1).
   description: |
     Contract source for the TicketOS REST API (`/api/v1`). Conventions are
@@ -14,8 +14,11 @@ info:
     - Responses are localized (NL/FR/EN) through `Accept-Language`.
     - Breaking changes require a new major version.
 
-    Sprint 0 only exposes operational endpoints. Business endpoints are added
-    from Sprint 1 onwards.
+    Sprint 1 adds identity (session + mobile tokens, MFA), organizations,
+    memberships, invitations, roles, API credentials, exports, audit logs and
+    platform support mode. Organization routes are tenant-scoped: see
+    `docs/security/TENANT_SECURITY_REPORT.md` and
+    `docs/security/ROLE_PERMISSION_MATRIX.md`.
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -25,6 +28,18 @@ servers:
 tags:
   - name: Operations
     description: Liveness and readiness probes.
+  - name: Auth
+    description: Registration, login, tokens, e-mail verification and password reset.
+  - name: Me
+    description: The authenticated user, own tokens and MFA.
+  - name: Organizations
+    description: Creating and joining organizations.
+  - name: Organization admin
+    description: Tenant-scoped organization management.
+  - name: Integrations
+    description: API-key authenticated integration endpoints.
+  - name: Platform
+    description: Platform administration and support mode.
 paths:
   /health:
     get:
@@ -102,8 +117,2579 @@ paths:
                 $ref: '#/components/schemas/ReadinessResponse'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /auth/register:
+    post:
+      tags:
+      - Auth
+      operationId: register
+      summary: Register a user account
+      description: Creates an unverified, active account. Organization access requires e-mail verification. Rate limited per IP (`auth-mail`).
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 12
+                password_confirmation:
+                  type: string
+                locale:
+                  type: string
+                  enum:
+                  - nl
+                  - fr
+                  - en
+              required:
+              - name
+              - email
+              - password
+              - password_confirmation
+      responses:
+        '201':
+          description: Account created; a verification e-mail is queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/UserResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      operationId: login
+      summary: Start a browser (SPA) session
+      description: 'Cookie-based Sanctum session for the first-party web apps (ADR-0004). Requires the `/sanctum/csrf-cookie` handshake and a stateful origin, otherwise `400 session_unavailable`. With MFA
+        enabled `mfa_code` (TOTP or recovery code) is required: `401 mfa_required` / `invalid_mfa_code`. Failed attempts always answer `401 invalid_credentials`.'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Logged in; the session cookie is set.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/UserResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/logout:
+    post:
+      tags:
+      - Auth
+      operationId: logout
+      summary: End the browser session or revoke the current token
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Logged out.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      logged_out:
+                        type: boolean
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /auth/tokens:
+    post:
+      tags:
+      - Auth
+      operationId: issueTokens
+      summary: Issue mobile access + refresh tokens
+      description: For the Flutter app. Access tokens (`tkos_pat_…`) live 15 minutes; refresh tokens (`tkos_rt_…`) are single use and rotate. Same MFA rules as login.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+                mfa_code:
+                  type: string
+                device_name:
+                  type: string
+              required:
+              - email
+              - password
+              - device_name
+      responses:
+        '201':
+          description: Token pair issued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TokenPair'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Cache-Control:
+              description: 'Always `no-store`: the body contains a secret shown once.'
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/tokens/refresh:
+    post:
+      tags:
+      - Auth
+      operationId: refreshTokens
+      summary: Rotate a refresh token
+      description: Reusing a spent refresh token revokes the whole token family (`401 invalid_refresh_token`) and is audited.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refresh_token:
+                  type: string
+              required:
+              - refresh_token
+      responses:
+        '200':
+          description: New token pair; the old refresh token is spent.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TokenPair'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Cache-Control:
+              description: 'Always `no-store`: the body contains a secret shown once.'
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/forgot-password:
+    post:
+      tags:
+      - Auth
+      operationId: forgotPassword
+      summary: Request a password reset e-mail
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+              required:
+              - email
+      responses:
+        '202':
+          description: Always 202, whether or not the address exists.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/reset-password:
+    post:
+      tags:
+      - Auth
+      operationId: resetPassword
+      summary: Reset the password with an e-mailed token
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+                email:
+                  type: string
+                password:
+                  type: string
+                password_confirmation:
+                  type: string
+              required:
+              - token
+              - email
+              - password
+              - password_confirmation
+      responses:
+        '200':
+          description: Password reset; all tokens and sessions are revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      password_reset:
+                        type: boolean
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/email/verify/{user}/{hash}:
+    get:
+      tags:
+      - Auth
+      operationId: verifyEmail
+      summary: Verify an e-mail address (signed link)
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: user
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: hash
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: expires
+        in: query
+        required: true
+        schema:
+          type: integer
+      - name: signature
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '302':
+          description: Redirects to the organizer app `/email-verified?status=verified|already_verified|invalid`.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /auth/email/verification-notification:
+    post:
+      tags:
+      - Auth
+      operationId: resendVerification
+      summary: Resend the verification e-mail
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '202':
+          description: Queued (or already verified).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /me:
+    get:
+      tags:
+      - Me
+      operationId: getMe
+      summary: Current user, memberships and effective permissions
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Current user.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MeResponse'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    patch:
+      tags:
+      - Me
+      operationId: updateMe
+      summary: Update own profile
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                locale:
+                  type: string
+                  enum:
+                  - nl
+                  - fr
+                  - en
+                phone:
+                  type:
+                  - string
+                  - 'null'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/UserResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /me/password:
+    put:
+      tags:
+      - Me
+      operationId: changePassword
+      summary: Change own password
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                current_password:
+                  type: string
+                password:
+                  type: string
+                password_confirmation:
+                  type: string
+              required:
+              - current_password
+              - password
+              - password_confirmation
+      responses:
+        '200':
+          description: Changed; other sessions and tokens are revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      password_changed:
+                        type: boolean
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /me/tokens:
+    get:
+      tags:
+      - Me
+      operationId: listMyTokens
+      summary: List own active access tokens
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Own tokens only.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PersonalAccessToken'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /me/tokens/{token}:
+    delete:
+      tags:
+      - Me
+      operationId: revokeMyToken
+      summary: Revoke one of own tokens
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      revoked:
+                        type: boolean
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /me/mfa/setup:
+    post:
+      tags:
+      - Me
+      operationId: setupMfa
+      summary: Start TOTP enrolment
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Secret, otpauth URL and QR code (SVG). Not active until confirmed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      secret:
+                        type: string
+                      otpauth_url:
+                        type: string
+                      qr_svg:
+                        type: string
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Cache-Control:
+              description: 'Always `no-store`: the body contains a secret shown once.'
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /me/mfa/confirm:
+    post:
+      tags:
+      - Me
+      operationId: confirmMfa
+      summary: Confirm TOTP enrolment
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+              required:
+              - code
+      responses:
+        '200':
+          description: MFA enabled; recovery codes are shown once.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      mfa_enabled:
+                        type: boolean
+                      recovery_codes:
+                        type: array
+                        items:
+                          type: string
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Cache-Control:
+              description: 'Always `no-store`: the body contains a secret shown once.'
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /me/mfa/disable:
+    post:
+      tags:
+      - Me
+      operationId: disableMfa
+      summary: Disable MFA (requires a valid code)
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+              required:
+              - code
+      responses:
+        '200':
+          description: MFA disabled.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      mfa_enabled:
+                        type: boolean
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /permissions:
+    get:
+      tags:
+      - Me
+      operationId: listPermissions
+      summary: Permission catalog (for role editors)
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Organization permissions with metadata, and the API scope catalog.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      permissions:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PermissionDefinition'
+                      api_scopes:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ApiScope'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+  /invitations/accept:
+    post:
+      tags:
+      - Organizations
+      operationId: acceptInvitation
+      summary: Accept an invitation
+      description: The invitation is bound to the invited (verified) e-mail address. Unknown, expired, revoked or foreign tokens all answer `404 invitation_invalid`.
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                token:
+                  type: string
+              required:
+              - token
+      responses:
+        '200':
+          description: Membership created (idempotent on repeat).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MembershipResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /organizations:
+    get:
+      tags:
+      - Organizations
+      operationId: listMyOrganizations
+      summary: Organizations the user is a member of
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Own memberships only.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OrganizationResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+    post:
+      tags:
+      - Organizations
+      operationId: createOrganization
+      summary: Create an organization
+      description: Requires a verified e-mail address.
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationInput'
+      responses:
+        '201':
+          description: Created with status `pending`; the creator becomes owner.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrganizationResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /organizations/{organization}:
+    get:
+      tags:
+      - Organization admin
+      operationId: getOrganization
+      summary: Organization profile
+      description: 'Permission: `organization.view`. API scope: `organization:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the
+        caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      responses:
+        '200':
+          description: Organization.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrganizationResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags:
+      - Organization admin
+      operationId: updateOrganization
+      summary: Update organization profile
+      description: 'The slug cannot be changed.
+
+
+        Permission: `organization.update`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own
+        active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationInput'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrganizationResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/security:
+    put:
+      tags:
+      - Organization admin
+      operationId: updateOrganizationSecurity
+      summary: Security settings (enforce MFA)
+      description: 'Permission: `organization.manage_security`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope)
+        or the caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                require_mfa:
+                  type: boolean
+              required:
+              - require_mfa
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrganizationResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/close:
+    post:
+      tags:
+      - Organization admin
+      operationId: closeOrganization
+      summary: Close the organization
+      description: 'Permission: `organization.close`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm_slug:
+                  type: string
+              required:
+              - confirm_slug
+      responses:
+        '200':
+          description: Closed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrganizationResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/audit-logs:
+    get:
+      tags:
+      - Organization admin
+      operationId: listOrganizationAuditLogs
+      summary: Organization audit log
+      description: 'Permission: `audit.view`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/PageCursor'
+      - name: filter[action]
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Newest first, cursor paginated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditLogResource'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/members:
+    get:
+      tags:
+      - Organization admin
+      operationId: listMembers
+      summary: List members
+      description: 'Permission: `members.view`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/PageCursor'
+      - name: filter[status]
+        in: query
+        schema:
+          type: string
+          enum:
+          - active
+          - suspended
+          - revoked
+      responses:
+        '200':
+          description: Members of this organization only.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MembershipResource'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/members/{membership}:
+    get:
+      tags:
+      - Organization admin
+      operationId: getMember
+      summary: Show a member
+      description: 'Permission: `members.view`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: membership
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Member.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MembershipResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags:
+      - Organization admin
+      operationId: updateMemberStatus
+      summary: Suspend or reactivate a member
+      description: 'Least privilege: the actor must hold every permission of the target. Own membership and the last owner are protected.
+
+
+        Permission: `members.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: membership
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - active
+                  - suspended
+              required:
+              - status
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MembershipResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags:
+      - Organization admin
+      operationId: revokeMember
+      summary: Revoke a membership
+      description: 'Permission: `members.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: membership
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Revoked (permanent; re-invite to restore).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MembershipResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/members/{membership}/roles:
+    put:
+      tags:
+      - Organization admin
+      operationId: syncMemberRoles
+      summary: Replace a member's roles
+      description: 'Only roles whose permissions the actor holds (`403 privilege_escalation`); partners/sellers cannot receive staff-only permissions (`422 role_not_allowed_for_kind`); the last owner is protected
+        (`409 last_owner`).
+
+
+        Permission: `members.assign_roles`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own
+        active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: membership
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role_ids:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+              required:
+              - role_ids
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/MembershipResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/invitations:
+    get:
+      tags:
+      - Organization admin
+      operationId: listInvitations
+      summary: List invitations
+      description: 'Permission: `members.view`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: Invitations.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InvitationResource'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Organization admin
+      operationId: createInvitation
+      summary: Invite a member, partner or external seller
+      description: 'Permission: `members.invite`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                kind:
+                  type: string
+                  enum:
+                  - staff
+                  - partner
+                  - external_seller
+                role_ids:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+              required:
+              - email
+              - kind
+              - role_ids
+      responses:
+        '201':
+          description: Invitation created; e-mail queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/InvitationResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/invitations/{invitation}/revoke:
+    post:
+      tags:
+      - Organization admin
+      operationId: revokeInvitation
+      summary: Revoke a pending invitation
+      description: 'Permission: `members.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: invitation
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/InvitationResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/roles:
+    get:
+      tags:
+      - Organization admin
+      operationId: listRoles
+      summary: Role templates and custom roles
+      description: 'Permission: `roles.view`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      responses:
+        '200':
+          description: Roles assignable in this organization.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RoleResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Organization admin
+      operationId: createRole
+      summary: Create a custom role
+      description: 'Only permissions the actor holds may be included.
+
+
+        Permission: `roles.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/RoleResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/roles/{role}:
+    patch:
+      tags:
+      - Organization admin
+      operationId: updateRole
+      summary: Update a custom role
+      description: 'Built-in templates are read-only (`403`).
+
+
+        Permission: `roles.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: role
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleInput'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/RoleResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags:
+      - Organization admin
+      operationId: deleteRole
+      summary: Delete an unused custom role
+      description: 'Permission: `roles.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: role
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      deleted:
+                        type: boolean
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/api-credentials:
+    get:
+      tags:
+      - Organization admin
+      operationId: listApiCredentials
+      summary: List API credentials
+      description: 'Permission: `api_credentials.view`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the
+        caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      responses:
+        '200':
+          description: Never contains secrets.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ApiCredentialResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Organization admin
+      operationId: createApiCredential
+      summary: Create an API credential
+      description: 'Permission: `api_credentials.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the
+        caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                scopes:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/ApiScope'
+                expires_at:
+                  type:
+                  - string
+                  - 'null'
+                  format: date-time
+                rate_limit_per_minute:
+                  type:
+                  - integer
+                  - 'null'
+                  minimum: 1
+              required:
+              - name
+              - scopes
+      responses:
+        '201':
+          description: The `key` attribute is shown exactly once.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ApiCredentialWithKey'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Cache-Control:
+              description: 'Always `no-store`: the body contains a secret shown once.'
+              schema:
+                type: string
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/api-credentials/{credential}/rotate:
+    post:
+      tags:
+      - Organization admin
+      operationId: rotateApiCredential
+      summary: Rotate an API credential
+      description: 'Without a grace period the old key is revoked immediately; otherwise it expires after the grace period.
+
+
+        Permission: `api_credentials.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: credential
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                grace_period_minutes:
+                  type: integer
+                  minimum: 0
+                  maximum: 1440
+                  default: 0
+      responses:
+        '201':
+          description: New key, shown once.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ApiCredentialWithKey'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Cache-Control:
+              description: 'Always `no-store`: the body contains a secret shown once.'
+              schema:
+                type: string
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/api-credentials/{credential}/revoke:
+    post:
+      tags:
+      - Organization admin
+      operationId: revokeApiCredential
+      summary: Revoke an API credential
+      description: 'Permission: `api_credentials.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the
+        caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: credential
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ApiCredentialResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/exports/members:
+    post:
+      tags:
+      - Organization admin
+      operationId: requestMemberExport
+      summary: Request a member export (CSV)
+      description: 'Permission: `data.export`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      responses:
+        '202':
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DataExportResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/exports/{export}:
+    get:
+      tags:
+      - Organization admin
+      operationId: getExport
+      summary: Export status
+      description: 'Permission: `data.export`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: export
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Export.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/DataExportResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/exports/{export}/download:
+    get:
+      tags:
+      - Organization admin
+      operationId: downloadExport
+      summary: Download a completed export
+      description: 'Permission: `data.export`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: export
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: CSV file.
+          content:
+            text/csv:
+              schema:
+                type: string
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /integration/whoami:
+    get:
+      tags:
+      - Integrations
+      operationId: integrationWhoami
+      summary: Identify the calling API credential
+      description: Smoke test for integrations. Rate limited per credential.
+      security:
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: Credential and organization.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      credential:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                          name:
+                            type: string
+                          scopes:
+                            type: array
+                            items:
+                              type: string
+                          expires_at:
+                            type:
+                            - string
+                            - 'null'
+                            format: date-time
+                      organization:
+                        type: object
+                        properties:
+                          id:
+                            type: string
+                          name:
+                            type: string
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /platform/organizations:
+    get:
+      tags:
+      - Platform
+      operationId: platformListOrganizations
+      summary: All organizations
+      description: 'Requires the platform permission below and MFA enrolment (`403 mfa_enrollment_required`). Permission: `platform.organizations.view`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/PageCursor'
+      - name: filter[status]
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Cursor paginated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OrganizationResource'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /platform/organizations/{organization}/status:
+    put:
+      tags:
+      - Platform
+      operationId: platformUpdateOrganizationStatus
+      summary: Change organization status (with reason)
+      description: 'Requires the platform permission below and MFA enrolment (`403 mfa_enrollment_required`). Permission: `platform.organizations.manage`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: organization
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - pending
+                  - active
+                  - suspended
+                  - closed
+                reason:
+                  type: string
+                  minLength: 10
+              required:
+              - status
+              - reason
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrganizationResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /platform/users/{user}/status:
+    put:
+      tags:
+      - Platform
+      operationId: platformUpdateUserStatus
+      summary: Block or reactivate a user (with reason)
+      description: 'Requires the platform permission below and MFA enrolment (`403 mfa_enrollment_required`). Permission: `platform.users.manage`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: user
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - active
+                  - blocked
+                reason:
+                  type: string
+                  minLength: 10
+              required:
+              - status
+              - reason
+      responses:
+        '200':
+          description: Updated; a blocked user loses all tokens.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/UserResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /platform/audit-logs:
+    get:
+      tags:
+      - Platform
+      operationId: platformListAuditLogs
+      summary: Platform-wide audit log
+      description: 'Requires the platform permission below and MFA enrolment (`403 mfa_enrollment_required`). Permission: `platform.audit.view`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/PageCursor'
+      - name: filter[action]
+        in: query
+        schema:
+          type: string
+      - name: filter[organization_id]
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditLogResource'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /platform/support-sessions:
+    get:
+      tags:
+      - Platform
+      operationId: listSupportSessions
+      summary: Own support sessions
+      description: 'Requires the platform permission below and MFA enrolment (`403 mfa_enrollment_required`). Permission: `platform.support.read`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: filter[active]
+        in: query
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: Own sessions only (max 50).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SupportSessionResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Platform
+      operationId: startSupportSession
+      summary: Start a support session
+      description: 'Every request in a support session is audited (`support.request`) and answered with `X-TicketOS-Support-Session` and `X-TicketOS-Support-Expires-At` headers for the UI indicator. Expired
+        sessions answer `403 support_session_expired`.
+
+
+        Requires the platform permission below and MFA enrolment (`403 mfa_enrollment_required`). Permission: `platform.support.read (read_only) / platform.support.write (read_write)`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                organization_id:
+                  type: string
+                reason:
+                  type: string
+                  minLength: 15
+                  maxLength: 500
+                access_level:
+                  type: string
+                  enum:
+                  - read_only
+                  - read_write
+                duration_minutes:
+                  type: integer
+                  minimum: 5
+                  maximum: 120
+                  default: 60
+              required:
+              - organization_id
+              - reason
+              - access_level
+      responses:
+        '201':
+          description: Session started. Send its id as `X-Support-Session` on organization routes.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SupportSessionResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /platform/support-sessions/{supportSession}/end:
+    post:
+      tags:
+      - Platform
+      operationId: endSupportSession
+      summary: End own support session (idempotent)
+      description: 'Requires the platform permission below and MFA enrolment (`403 mfa_enrollment_required`). Permission: `platform.support.read`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: supportSession
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Ended.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SupportSessionResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 components:
   parameters:
+    OrganizationId:
+      name: organization
+      in: path
+      required: true
+      description: Organization public ULID. Only resolved inside the caller's own tenant context.
+      schema:
+        type: string
+    SupportSession:
+      name: X-Support-Session
+      in: header
+      required: false
+      description: 'Platform operators only: id of the caller''s own active support session for this organization.'
+      schema:
+        type: string
+    PageLimit:
+      name: page[limit]
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    PageCursor:
+      name: page[cursor]
+      in: query
+      required: false
+      schema:
+        type: string
     CorrelationId:
       name: X-Correlation-ID
       in: header
@@ -126,6 +2712,42 @@ components:
       schema:
         type: string
   responses:
+    BadRequest:
+      description: Request cannot be handled in this form (e.g. `session_unavailable`).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthenticated:
+      description: Missing, invalid or expired credentials (`unauthenticated`, `invalid_credentials`, `mfa_required`, `invalid_api_key`, ...).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Authenticated but not allowed (`forbidden`, `insufficient_scope`, `privilege_escalation`, `mfa_enrollment_required`, `support_session_expired`, ...).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Not found, or not visible in the caller's tenant context.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: State conflict (`last_owner`, `already_member`, `invitation_already_pending`, `role_in_use`, ...).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationFailed:
+      description: Validation failed; `details.fields` maps fields to messages.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     TooManyRequests:
       description: Rate limit exceeded.
       headers:
@@ -140,6 +2762,705 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   schemas:
+    PageMeta:
+      type: object
+      properties:
+        correlation_id:
+          type: string
+        page:
+          type: object
+          properties:
+            limit:
+              type: integer
+            next_cursor:
+              type:
+              - string
+              - 'null'
+      required:
+      - correlation_id
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+        mfa_code:
+          type:
+          - string
+          - 'null'
+          description: 6-digit TOTP or a recovery code.
+        remember:
+          type: boolean
+      required:
+      - email
+      - password
+    TokenPair:
+      type: object
+      properties:
+        token_type:
+          type: string
+          const: Bearer
+        access_token:
+          type: string
+        access_token_expires_at:
+          type: string
+          format: date-time
+        refresh_token:
+          type: string
+        refresh_token_expires_at:
+          type: string
+          format: date-time
+      required:
+      - token_type
+      - access_token
+      - access_token_expires_at
+      - refresh_token
+      - refresh_token_expires_at
+    UserResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: user
+        attributes:
+          type: object
+          properties:
+            name:
+              type: string
+            email:
+              type: string
+            email_verified:
+              type: boolean
+            locale:
+              type: string
+            phone:
+              type:
+              - string
+              - 'null'
+            status:
+              type: string
+              enum:
+              - active
+              - blocked
+            mfa_enabled:
+              type: boolean
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    MeResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserResource'
+        memberships:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              kind:
+                type: string
+              status:
+                type: string
+              organization:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+                  slug:
+                    type: string
+                  status:
+                    type: string
+                  require_mfa:
+                    type: boolean
+              permissions:
+                type: array
+                items:
+                  type: string
+        platform_permissions:
+          type: array
+          items:
+            type: string
+        support_sessions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SupportSessionResource'
+      required:
+      - user
+      - memberships
+      - platform_permissions
+      - support_sessions
+    PersonalAccessToken:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: personal_access_token
+        attributes:
+          type: object
+          properties:
+            name:
+              type: string
+            current:
+              type: boolean
+            last_used_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            expires_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    PermissionDefinition:
+      type: object
+      properties:
+        key:
+          type: string
+        description:
+          type: string
+        event_scopable:
+          type: boolean
+        staff_only:
+          type: boolean
+    OrganizationInput:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+          description: Create only.
+        legal_name:
+          type:
+          - string
+          - 'null'
+        vat_number:
+          type:
+          - string
+          - 'null'
+        company_number:
+          type:
+          - string
+          - 'null'
+        billing_email:
+          type:
+          - string
+          - 'null'
+        country_code:
+          type: string
+          pattern: ^[A-Z]{2}$
+        default_locale:
+          type: string
+          enum:
+          - nl
+          - fr
+          - en
+        timezone:
+          type: string
+    OrganizationResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: organization
+        attributes:
+          type: object
+          properties:
+            name:
+              type: string
+            slug:
+              type: string
+            legal_name:
+              type:
+              - string
+              - 'null'
+            vat_number:
+              type:
+              - string
+              - 'null'
+            company_number:
+              type:
+              - string
+              - 'null'
+            billing_email:
+              type:
+              - string
+              - 'null'
+            country_code:
+              type: string
+            default_locale:
+              type: string
+            timezone:
+              type: string
+            status:
+              type: string
+              enum:
+              - pending
+              - active
+              - suspended
+              - closed
+            security:
+              type: object
+              properties:
+                require_mfa:
+                  type: boolean
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    MembershipResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: membership
+        attributes:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+              - staff
+              - partner
+              - external_seller
+            status:
+              type: string
+              enum:
+              - active
+              - suspended
+              - revoked
+            joined_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            user:
+              type: object
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+                email:
+                  type: string
+                mfa_enabled:
+                  type: boolean
+            roles:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  key:
+                    type: string
+                  name:
+                    type: string
+                  event_id:
+                    type:
+                    - integer
+                    - 'null'
+      required:
+      - id
+      - type
+      - attributes
+    InvitationResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: invitation
+        attributes:
+          type: object
+          properties:
+            email:
+              type: string
+            kind:
+              type: string
+            status:
+              type: string
+              enum:
+              - pending
+              - accepted
+              - revoked
+              - expired
+            expires_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            accepted_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            revoked_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            roles:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  key:
+                    type: string
+                  name:
+                    type: string
+                  event_id:
+                    type:
+                    - integer
+                    - 'null'
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    RoleInput:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        permissions:
+          type: array
+          items:
+            type: string
+    RoleResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: role
+        attributes:
+          type: object
+          properties:
+            key:
+              type: string
+            name:
+              type: string
+            description:
+              type:
+              - string
+              - 'null'
+            scope_type:
+              type: string
+            is_system:
+              type: boolean
+            is_custom:
+              type: boolean
+            permissions:
+              type: array
+              items:
+                type: string
+      required:
+      - id
+      - type
+      - attributes
+    ApiScope:
+      type: string
+      enum:
+      - organization:read
+      - events:read
+      - events:write
+      - tickets:read
+      - tickets:write
+      - orders:read
+      - orders:create
+      - payments:read
+      - access:validate
+      - access:sync
+      - customers:read
+      - customers:write
+      - reports:read
+      - webhooks:manage
+    ApiCredentialAttributes:
+      type: object
+      properties:
+        name:
+          type: string
+        key_prefix:
+          type: string
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiScope'
+        status:
+          type: string
+          enum:
+          - active
+          - expired
+          - revoked
+        rate_limit_per_minute:
+          type:
+          - integer
+          - 'null'
+        last_used_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        created_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    ApiCredentialResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: api_credential
+        attributes:
+          $ref: '#/components/schemas/ApiCredentialAttributes'
+      required:
+      - id
+      - type
+      - attributes
+    ApiCredentialWithKey:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: api_credential
+        attributes:
+          allOf:
+          - $ref: '#/components/schemas/ApiCredentialAttributes'
+          - type: object
+            properties:
+              key:
+                type: string
+                pattern: ^tkos_[a-z]+_[A-Za-z0-9]{12}_[A-Za-z0-9]{48}$
+            required:
+            - key
+      required:
+      - id
+      - type
+      - attributes
+    DataExportResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: data_export
+        attributes:
+          type: object
+          properties:
+            type:
+              type: string
+            status:
+              type: string
+              enum:
+              - pending
+              - processing
+              - completed
+              - failed
+              - expired
+            row_count:
+              type:
+              - integer
+              - 'null'
+            completed_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            expires_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    AuditLogResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: audit_log
+        attributes:
+          type: object
+          properties:
+            action:
+              type: string
+            actor_type:
+              type: string
+            actor:
+              type:
+              - string
+              - 'null'
+            support_session:
+              type:
+              - string
+              - 'null'
+            target_type:
+              type:
+              - string
+              - 'null'
+            target_id:
+              type:
+              - string
+              - 'null'
+            reason:
+              type:
+              - string
+              - 'null'
+            before:
+              type:
+              - object
+              - 'null'
+            after:
+              type:
+              - object
+              - 'null'
+            correlation_id:
+              type:
+              - string
+              - 'null'
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    SupportSessionResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: support_session
+        attributes:
+          type: object
+          properties:
+            organization:
+              type: object
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+            reason:
+              type: string
+            access_level:
+              type: string
+              enum:
+              - read_only
+              - read_write
+            status:
+              type: string
+              enum:
+              - active
+              - ended
+              - expired
+            started_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            expires_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            ended_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
     Meta:
       type: object
       required: [correlation_id]
@@ -202,7 +3523,12 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: User access token (Laravel Sanctum, implemented in Sprint 1; see ADR-0004).
+      description: Mobile access token `tkos_pat_…` from `POST /auth/tokens` (Laravel Sanctum, ADR-0004).
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: ticketos-session
+      description: First-party SPA session after `GET /sanctum/csrf-cookie` and `POST /auth/login`; state-changing requests send `X-XSRF-TOKEN`.
     apiKey:
       type: apiKey
       in: header
