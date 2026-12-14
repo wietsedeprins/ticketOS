@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domain\Tenancy;
 
-use App\Domain\Access\Services\PermissionResolver;
 use App\Domain\ApiCredentials\Models\ApiCredential;
 use App\Domain\Audit\ActorType;
+use App\Domain\Authorization\Services\PermissionResolver;
 use App\Domain\Organizations\Models\Membership;
 use App\Domain\Organizations\Models\Organization;
 use App\Domain\SupportAccess\Models\SupportSession;

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\Access\Models;
+namespace App\Domain\Authorization\Models;
 
-use App\Domain\Access\PermissionCatalog;
+use App\Domain\Authorization\PermissionCatalog;
 use App\Domain\Organizations\Models\Organization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;

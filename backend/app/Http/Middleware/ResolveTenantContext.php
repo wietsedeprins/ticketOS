@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Domain\Access\Permission;
-use App\Domain\Access\Services\PermissionResolver;
 use App\Domain\ApiCredentials\Models\ApiCredential;
+use App\Domain\Authorization\Permission;
+use App\Domain\Authorization\Services\PermissionResolver;
 use App\Domain\Organizations\Enums\MembershipStatus;
 use App\Domain\Organizations\Models\Membership;
 use App\Domain\Organizations\Models\Organization;

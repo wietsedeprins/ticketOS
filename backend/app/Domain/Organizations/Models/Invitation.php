@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Organizations\Models;
 
-use App\Domain\Access\Models\Role;
+use App\Domain\Authorization\Models\Role;
 use App\Domain\Organizations\Enums\InvitationStatus;
 use App\Domain\Organizations\Enums\MembershipKind;
 use App\Domain\Tenancy\BelongsToOrganization;

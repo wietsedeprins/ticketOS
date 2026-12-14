@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Organizations;
 
-use App\Domain\Access\Services\RoleAssignmentService;
+use App\Domain\Authorization\Services\RoleAssignmentService;
 use App\Domain\Organizations\Enums\MembershipStatus;
 use App\Domain\Organizations\Models\Membership;
 use App\Domain\Organizations\Services\MembershipService;

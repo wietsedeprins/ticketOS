@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\Access\Services;
+namespace App\Domain\Authorization\Services;
 
-use App\Domain\Access\Models\AccessPermission;
-use App\Domain\Access\Models\Role;
-use App\Domain\Access\PermissionCatalog;
+use App\Domain\Authorization\Models\AccessPermission;
+use App\Domain\Authorization\Models\Role;
+use App\Domain\Authorization\PermissionCatalog;
 use Illuminate\Support\Facades\DB;
 
 /**

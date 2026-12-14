@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\Access\Services;
+namespace App\Domain\Authorization\Services;
 
-use App\Domain\Access\Models\AccessPermission;
-use App\Domain\Access\Models\Role;
-use App\Domain\Access\PermissionCatalog;
 use App\Domain\Audit\AuditEntry;
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Authorization\Models\AccessPermission;
+use App\Domain\Authorization\Models\Role;
+use App\Domain\Authorization\PermissionCatalog;
 use App\Domain\Tenancy\TenantContext;
 use App\Exceptions\ApiException;
 use Illuminate\Support\Collection;

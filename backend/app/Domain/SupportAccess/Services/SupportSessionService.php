@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Domain\SupportAccess\Services;
 
-use App\Domain\Access\Permission;
-use App\Domain\Access\Services\PermissionResolver;
 use App\Domain\Audit\ActorType;
 use App\Domain\Audit\AuditEntry;
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Authorization\Permission;
+use App\Domain\Authorization\Services\PermissionResolver;
 use App\Domain\Organizations\Models\Organization;
 use App\Domain\SupportAccess\Models\SupportSession;
 use App\Domain\SupportAccess\SupportAccessLevel;

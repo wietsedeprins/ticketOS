@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Resources;
 
-use App\Domain\Access\Models\Role;
+use App\Domain\Authorization\Models\Role;
 use Illuminate\Http\Request;
 
 /** @mixin Role */

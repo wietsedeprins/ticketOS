@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Concerns;
 
-use App\Domain\Access\Models\Role;
-use App\Domain\Access\Services\AccessCatalogSynchronizer;
-use App\Domain\Access\Services\PermissionResolver;
 use App\Domain\ApiCredentials\Models\ApiCredential;
 use App\Domain\ApiCredentials\Services\ApiCredentialService;
+use App\Domain\Authorization\Models\Role;
+use App\Domain\Authorization\Services\AccessCatalogSynchronizer;
+use App\Domain\Authorization\Services\PermissionResolver;
 use App\Domain\Organizations\Enums\MembershipKind;
 use App\Domain\Organizations\Enums\MembershipStatus;
 use App\Domain\Organizations\Enums\OrganizationStatus;

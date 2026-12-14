@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Audit;
 
-use App\Domain\Access\Models\Role;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Authorization\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;

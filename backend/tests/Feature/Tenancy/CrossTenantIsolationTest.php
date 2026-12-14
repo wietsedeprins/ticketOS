@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Tenancy;
 
-use App\Domain\Access\Models\Role;
 use App\Domain\ApiCredentials\ApiScope;
 use App\Domain\ApiCredentials\Models\ApiCredential;
 use App\Domain\Audit\Models\AuditLog;
+use App\Domain\Authorization\Models\Role;
 use App\Domain\Organizations\Enums\MembershipKind;
 use App\Domain\Organizations\Enums\MembershipStatus;
 use App\Domain\Organizations\Models\DataExport;

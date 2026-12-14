@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
-use App\Domain\Access\Services\PermissionResolver;
+use App\Domain\Authorization\Services\PermissionResolver;
 use App\Exceptions\ApiException;
 use App\Models\User;
 use Closure;

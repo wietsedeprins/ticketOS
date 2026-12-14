@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Domain\Access\Services\AccessCatalogSynchronizer;
+use App\Domain\Authorization\Services\AccessCatalogSynchronizer;
 use Illuminate\Console\Command;
 
 final class SyncAccessCatalogCommand extends Command

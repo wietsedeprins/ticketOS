@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Domain\Organizations\Services;
 
-use App\Domain\Access\Services\OwnershipGuard;
-use App\Domain\Access\Services\PermissionResolver;
 use App\Domain\Audit\AuditEntry;
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Authorization\Services\OwnershipGuard;
+use App\Domain\Authorization\Services\PermissionResolver;
 use App\Domain\Organizations\Enums\MembershipStatus;
 use App\Domain\Organizations\Models\Membership;
 use App\Domain\Tenancy\TenantContext;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\Access;
+namespace App\Domain\Authorization;
 
 /**
  * Permission keys referenced by application code. Code checks permissions,

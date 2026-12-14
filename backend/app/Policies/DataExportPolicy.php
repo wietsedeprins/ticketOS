@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use App\Domain\Access\Permission;
+use App\Domain\Authorization\Permission;
 use App\Domain\Organizations\Models\DataExport;
 use App\Models\User;
 

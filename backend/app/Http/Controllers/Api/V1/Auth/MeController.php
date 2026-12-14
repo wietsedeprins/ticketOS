@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Auth;
 
-use App\Domain\Access\Services\PermissionResolver;
 use App\Domain\Audit\ActorType;
 use App\Domain\Audit\AuditEntry;
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Authorization\Services\PermissionResolver;
 use App\Domain\Identity\Services\PasswordService;
 use App\Domain\Identity\Tokens\MobileTokenService;
 use App\Domain\Organizations\Enums\MembershipStatus;

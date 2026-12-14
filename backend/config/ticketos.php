@@ -1,6 +1,6 @@
 <?php
 
-use App\Domain\Access\Permission;
+use App\Domain\Authorization\Permission;
 
 return [
     /*

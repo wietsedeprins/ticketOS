@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Domain\Access\Models\Role;
 use App\Domain\Audit\ActorType;
 use App\Domain\Audit\AuditEntry;
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Authorization\Models\Role;
 use App\Domain\Identity\EmailAddress;
 use App\Models\User;
 use Illuminate\Console\Command;

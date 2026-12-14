@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Organizations;
 
-use App\Domain\Access\Models\AccessPermission;
-use App\Domain\Access\Models\Role;
 use App\Domain\ApiCredentials\ApiScope;
+use App\Domain\Authorization\Models\AccessPermission;
+use App\Domain\Authorization\Models\Role;
 use App\Domain\Organizations\Enums\MembershipKind;
 use App\Domain\Organizations\Enums\MembershipStatus;
 use App\Domain\Organizations\Models\Organization;

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\Access\Services;
+namespace App\Domain\Authorization\Services;
 
-use App\Domain\Access\PermissionCatalog;
+use App\Domain\Authorization\PermissionCatalog;
 use App\Domain\Organizations\Models\Membership;
 use App\Domain\SupportAccess\Models\SupportSession;
 use App\Models\User;

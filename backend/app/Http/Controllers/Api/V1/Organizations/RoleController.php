@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Organizations;
 
-use App\Domain\Access\Models\Role;
-use App\Domain\Access\Services\CustomRoleService;
+use App\Domain\Authorization\Models\Role;
+use App\Domain\Authorization\Services\CustomRoleService;
 use App\Domain\Tenancy\TenantContext;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Organizations\RoleRequest;

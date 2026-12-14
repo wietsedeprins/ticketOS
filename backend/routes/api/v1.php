@@ -1,7 +1,7 @@
 <?php
 
-use App\Domain\Access\Permission;
 use App\Domain\ApiCredentials\ApiScope;
+use App\Domain\Authorization\Permission;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\Auth\MfaController;

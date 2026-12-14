@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use App\Domain\Access\Models\Role;
-use App\Domain\Access\Permission;
+use App\Domain\Authorization\Models\Role;
+use App\Domain\Authorization\Permission;
 use App\Models\User;
 
 final class RolePolicy extends TenantPolicy

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
-use App\Domain\Access\Models\Role;
+use App\Domain\Authorization\Models\Role;
 use App\Domain\Organizations\Enums\MembershipKind;
 use App\Domain\Organizations\Enums\MembershipStatus;
 use App\Domain\Organizations\Enums\OrganizationStatus;

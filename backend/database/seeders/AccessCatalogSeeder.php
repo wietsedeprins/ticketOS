@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
-use App\Domain\Access\Services\AccessCatalogSynchronizer;
+use App\Domain\Authorization\Services\AccessCatalogSynchronizer;
 use Illuminate\Database\Seeder;
 
 /**

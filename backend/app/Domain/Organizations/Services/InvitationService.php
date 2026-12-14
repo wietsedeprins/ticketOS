@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Domain\Organizations\Services;
 
-use App\Domain\Access\Services\RoleAssignmentService;
 use App\Domain\Audit\ActorType;
 use App\Domain\Audit\AuditEntry;
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Authorization\Services\RoleAssignmentService;
 use App\Domain\Identity\EmailAddress;
 use App\Domain\Organizations\Enums\InvitationStatus;
 use App\Domain\Organizations\Enums\MembershipKind;

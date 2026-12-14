@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\Access\Models;
+namespace App\Domain\Authorization\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
 /**
  * A row of the permissions table (synced from PermissionCatalog). Named
- * AccessPermission to avoid confusion with the App\Domain\Access\Permission
+ * AccessPermission to avoid confusion with the App\Domain\Authorization\Permission
  * key constants.
  *
  * @property int $id

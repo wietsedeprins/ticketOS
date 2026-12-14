@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
-use App\Domain\Access\Models\Role;
 use App\Domain\ApiCredentials\Models\ApiCredential;
+use App\Domain\Authorization\Models\Role;
 use App\Domain\Identity\EmailAddress;
 use App\Domain\Organizations\Models\DataExport;
 use App\Domain\Organizations\Models\Invitation;

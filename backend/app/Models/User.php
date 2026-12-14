@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Domain\Access\Models\Role;
+use App\Domain\Authorization\Models\Role;
 use App\Domain\Identity\Enums\UserStatus;
 use App\Domain\Identity\Notifications\ResetPasswordNotification;
 use App\Domain\Identity\Notifications\VerifyEmailNotification;

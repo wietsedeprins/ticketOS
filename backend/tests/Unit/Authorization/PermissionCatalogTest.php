@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Access;
+namespace Tests\Unit\Authorization;
 
-use App\Domain\Access\PermissionCatalog;
 use App\Domain\ApiCredentials\ApiScope;
+use App\Domain\Authorization\PermissionCatalog;
 use Tests\TestCase;
 
 /**

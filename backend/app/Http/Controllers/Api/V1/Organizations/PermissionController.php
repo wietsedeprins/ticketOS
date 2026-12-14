@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\V1\Organizations;
 
-use App\Domain\Access\Models\AccessPermission;
-use App\Domain\Access\PermissionCatalog;
 use App\Domain\ApiCredentials\ApiScope;
+use App\Domain\Authorization\Models\AccessPermission;
+use App\Domain\Authorization\PermissionCatalog;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use Illuminate\Http\JsonResponse;

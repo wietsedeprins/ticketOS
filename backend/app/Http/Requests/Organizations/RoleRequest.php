@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Organizations;
 
-use App\Domain\Access\Models\Role;
+use App\Domain\Authorization\Models\Role;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 

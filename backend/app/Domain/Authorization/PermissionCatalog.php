@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\Access;
+namespace App\Domain\Authorization;
 
 /**
  * The full permission catalog and the built-in role templates. This is
