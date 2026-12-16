@@ -6,6 +6,14 @@ use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\Auth\MfaController;
 use App\Http\Controllers\Api\V1\Auth\TokenController;
+use App\Http\Controllers\Api\V1\Catalog\AccessZoneController;
+use App\Http\Controllers\Api\V1\Catalog\EventController;
+use App\Http\Controllers\Api\V1\Catalog\PriceRuleController;
+use App\Http\Controllers\Api\V1\Catalog\PromotionController;
+use App\Http\Controllers\Api\V1\Catalog\ReservationController;
+use App\Http\Controllers\Api\V1\Catalog\SalesChannelController;
+use App\Http\Controllers\Api\V1\Catalog\TicketTypeController;
+use App\Http\Controllers\Api\V1\Catalog\VenueController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Organizations\ApiCredentialController;
 use App\Http\Controllers\Api\V1\Organizations\ExportController;
@@ -131,6 +139,60 @@ Route::prefix('organizations/{organization}')
         Route::post('exports/members', [ExportController::class, 'storeMembers'])->name('exports.members.store');
         Route::get('exports/{export}', [ExportController::class, 'show'])->name('exports.show');
         Route::get('exports/{export}/download', [ExportController::class, 'download'])->name('exports.download');
+
+        /*
+        | Catalog (Sprint 2). Child resources of an event use scopeBindings(),
+        | so a zone/ticket type/price rule of another event is a 404.
+        */
+        $read = 'scope:'.ApiScope::EVENTS_READ;
+        $write = 'scope:'.ApiScope::EVENTS_WRITE;
+
+        Route::get('venues', [VenueController::class, 'index'])->middleware($read)->name('venues.index');
+        Route::post('venues', [VenueController::class, 'store'])->middleware($write)->name('venues.store');
+        Route::get('venues/{venue}', [VenueController::class, 'show'])->middleware($read)->name('venues.show');
+        Route::patch('venues/{venue}', [VenueController::class, 'update'])->middleware($write)->name('venues.update');
+
+        Route::get('events', [EventController::class, 'index'])->middleware($read)->name('events.index');
+        Route::post('events', [EventController::class, 'store'])->middleware($write)->name('events.store');
+
+        Route::prefix('events/{event}')->name('events.')->scopeBindings()->group(function () use ($read, $write): void {
+            Route::get('/', [EventController::class, 'show'])->middleware($read)->name('show');
+            Route::patch('/', [EventController::class, 'update'])->middleware($write)->name('update');
+            Route::post('publish', [EventController::class, 'publish'])->middleware($write)->name('publish');
+            Route::post('status', [EventController::class, 'status'])->middleware($write)->name('status');
+            Route::get('availability', [EventController::class, 'availability'])->middleware($read)->name('availability');
+
+            Route::get('access-zones', [AccessZoneController::class, 'index'])->middleware($read)->name('access-zones.index');
+            Route::post('access-zones', [AccessZoneController::class, 'store'])->middleware($write)->name('access-zones.store');
+            Route::patch('access-zones/{accessZone}', [AccessZoneController::class, 'update'])->middleware($write)->name('access-zones.update');
+
+            Route::get('ticket-types', [TicketTypeController::class, 'index'])->middleware($read)->name('ticket-types.index');
+            Route::post('ticket-types', [TicketTypeController::class, 'store'])->middleware($write)->name('ticket-types.store');
+            Route::get('ticket-types/{ticketType}', [TicketTypeController::class, 'show'])->middleware($read)->name('ticket-types.show');
+            Route::patch('ticket-types/{ticketType}', [TicketTypeController::class, 'update'])->middleware($write)->name('ticket-types.update');
+
+            Route::get('ticket-types/{ticketType}/price-rules', [PriceRuleController::class, 'index'])->middleware($read)->name('price-rules.index');
+            Route::post('ticket-types/{ticketType}/price-rules', [PriceRuleController::class, 'store'])->middleware($write)->name('price-rules.store');
+            Route::patch('ticket-types/{ticketType}/price-rules/{priceRule}', [PriceRuleController::class, 'update'])->middleware($write)->name('price-rules.update');
+        });
+
+        // Channel configuration and promotions: members only (no API scope).
+        Route::get('sales-channels', [SalesChannelController::class, 'index'])->middleware($read)->name('sales-channels.index');
+        Route::post('sales-channels', [SalesChannelController::class, 'store'])->name('sales-channels.store');
+        Route::patch('sales-channels/{salesChannel}', [SalesChannelController::class, 'update'])->name('sales-channels.update');
+
+        Route::get('promotions', [PromotionController::class, 'index'])->name('promotions.index');
+        Route::post('promotions', [PromotionController::class, 'store'])->name('promotions.store');
+        Route::get('promotions/{promotion}', [PromotionController::class, 'show'])->name('promotions.show');
+        Route::patch('promotions/{promotion}', [PromotionController::class, 'update'])->name('promotions.update');
+
+        // Reservations: one engine for all channels; Idempotency-Key required.
+        Route::post('reservations', [ReservationController::class, 'store'])
+            ->middleware(['scope:'.ApiScope::ORDERS_CREATE, 'throttle:reservations'])->name('reservations.store');
+        Route::get('reservations/{reservation}', [ReservationController::class, 'show'])
+            ->middleware('scope:'.ApiScope::ORDERS_READ)->name('reservations.show');
+        Route::delete('reservations/{reservation}', [ReservationController::class, 'destroy'])
+            ->middleware(['scope:'.ApiScope::ORDERS_CREATE, 'throttle:reservations'])->name('reservations.destroy');
     });
 
 /*
