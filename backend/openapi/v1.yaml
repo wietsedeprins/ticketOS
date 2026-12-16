@@ -4569,7 +4569,7 @@ paths:
       - Storefront
       operationId: getStorefrontEvent
       summary: Event detail with ticket selection
-      description: 'Event detail with the ticket types sold in the requested channel. Prices are computed server-side by the active price phase; availability is a coarse level (`available`, `low`, `sold_out`),
+      description: 'Event detail with the ticket types sold in the requested channel. Prices are computed server-side by the active price phase; availability is a coarse level (`available`, `limited`, `sold_out`),
         never an exact stock count. `Cache-Control: no-store`.'
       security: []
       parameters:
@@ -4649,7 +4649,7 @@ paths:
                               type: string
                               enum:
                               - available
-                              - low
+                              - limited
                               - sold_out
                   meta:
                     $ref: '#/components/schemas/Meta'
