@@ -171,3 +171,74 @@ export interface PermissionCatalog {
   permissions: { key: string; description: string; event_scopable: boolean; staff_only: boolean }[]
   api_scopes: string[]
 }
+
+export type EventStatus = 'draft' | 'scheduled' | 'published' | 'sales_paused' | 'sold_out' | 'completed' | 'cancelled'
+export type TicketCategory =
+  | 'standard' | 'early_bird' | 'regular' | 'late_bird' | 'vip' | 'backstage' | 'premium' | 'group' | 'combi'
+  | 'free_registration' | 'day' | 'weekend' | 'season' | 'subscription' | 'presale' | 'membership'
+export type TicketTypeStatus = 'draft' | 'active' | 'paused' | 'archived'
+
+/** Times are UTC ISO 8601; `timezone` is the event's IANA zone for display. */
+export type EventResource = Resource<'event', {
+  name: string
+  slug: string
+  description: string | null
+  status: EventStatus
+  visibility: 'public' | 'unlisted' | 'private'
+  starts_at: string
+  ends_at: string
+  doors_open_at: string | null
+  timezone: string
+  currency: string
+  capacity: number | null
+  max_tickets_per_order: number
+  sales_starts_at: string | null
+  sales_ends_at: string | null
+  publish_at: string | null
+  published_at: string | null
+  cancelled_at: string | null
+  venue: { id: string; name: string } | null
+  translations: Record<string, { name: string; description: string | null }>
+}>
+
+export interface InventoryCounters {
+  total: number
+  reserved: number
+  sold: number
+  available: number
+}
+
+/** Prices are integer minor units, computed server-side. */
+export type TicketTypeResource = Resource<'ticket_type', {
+  code: string
+  name: string
+  description: string | null
+  category: TicketCategory
+  price_minor: number
+  currency: string
+  min_per_order: number
+  max_per_order: number
+  admits: number
+  status: TicketTypeStatus
+  visibility: 'public' | 'hidden'
+  has_access_code: boolean
+  sales_starts_at: string | null
+  sales_ends_at: string | null
+  inventory: InventoryCounters | null
+  sales_channels: string[]
+}>
+
+export interface EventAvailability {
+  event_id: string
+  status: EventStatus
+  currency: string
+  ticket_types: (InventoryCounters & {
+    ticket_type_id: string
+    code: string
+    name: string
+    status: TicketTypeStatus
+    current_price_minor: number
+    currency: string
+    on_sale: boolean
+  })[]
+}
