@@ -52,7 +52,11 @@ final class TicketTokens
         if (app()->environment('production')) {
             throw new RuntimeException('TICKETOS_TICKET_TOKEN_KEY is not configured.');
         }
-        Log::warning('tickets.token_key_derived', ['reason' => 'TICKETOS_TICKET_TOKEN_KEY not set; derived from APP_KEY (non-production only)']);
+        static $warned = false;
+        if (! $warned) {
+            $warned = true;
+            Log::warning('tickets.token_key_derived', ['reason' => 'TICKETOS_TICKET_TOKEN_KEY not set; derived from APP_KEY (non-production only)']);
+        }
 
         return hash_hmac('sha256', 'ticketos:ticket-token-key', (string) config('app.key'), true);
     }

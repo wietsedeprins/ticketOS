@@ -63,7 +63,7 @@ final class OrderController extends CatalogController
 
     public function refund(RefundOrderRequest $request, Order $order): JsonResponse
     {
-        Gate::authorize('manage', $order);
+        Gate::authorize('refund', $order);
         /** @var list<string>|null $ticketIds */
         $ticketIds = $request->validated('ticket_ids');
         $amount = $request->validated('amount_minor');
@@ -76,7 +76,7 @@ final class OrderController extends CatalogController
 
     public function cancel(Request $request, Order $order): JsonResponse
     {
-        Gate::authorize('manage', $order);
+        Gate::authorize('cancel', $order);
         $validated = $request->validate(['reason' => ['sometimes', 'nullable', 'string', 'max:200']]);
 
         return $this->detail($request, $this->orders->cancel($this->context(), $order, $validated['reason'] ?? null));

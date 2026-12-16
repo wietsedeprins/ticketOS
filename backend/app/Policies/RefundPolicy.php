@@ -12,6 +12,6 @@ final class RefundPolicy extends TenantPolicy
 {
     public function retry(?User $user, Refund $refund): bool
     {
-        return $this->owns($refund) && ! $this->isCredential() && $this->allows(Permission::ORDERS_MANAGE);
+        return $this->owns($refund) && ! $this->isCredential() && $this->allows(Permission::FINANCE_MANAGE);
     }
 }

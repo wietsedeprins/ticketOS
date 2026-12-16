@@ -45,7 +45,7 @@ final class PaymentErrors
 
     public static function idempotencyConflict(): ApiException
     {
-        return new ApiException('idempotency_key_reused', __('payments.idempotency_conflict'), 409);
+        return new ApiException('idempotency_key_conflict', __('payments.idempotency_conflict'), 409);
     }
 
     public static function refundNotRetryable(string $status): ApiException
