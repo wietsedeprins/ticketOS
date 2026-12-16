@@ -9,8 +9,12 @@ import {
   type InvitationResource,
   type MembershipKind,
   type MembershipResource,
+  type OrderDetail,
+  type OrderResource,
+  type OrderStatus,
   type OrganizationResource,
   type PermissionCatalog,
+  type RefundResource,
   type RoleResource,
   type TicketTypeResource,
 } from '@ticketos/shared'
@@ -102,5 +106,32 @@ export const organizerApi = {
   },
   async permissionCatalog() {
     return (await apiClient.get<PermissionCatalog>('/permissions')).data
+  },
+}
+
+/** Orders & refunds (Sprint 3). Every action is authorised again server-side. */
+export const ordersApi = {
+  async list(id: string, status?: OrderStatus) {
+    const query = status ? `&status=${status}` : ''
+    return (await apiClient.get<OrderResource[]>(org(id, `/orders?page[limit]=50${query}`))).data
+  },
+  async show(id: string, orderId: string) {
+    return (await apiClient.get<OrderDetail>(org(id, `/orders/${encodeURIComponent(orderId)}`))).data
+  },
+  /** amountMinor null = full refund of the remaining balance. */
+  async refund(id: string, orderId: string, amountMinor: number | null, reason: string | null, idempotencyKey: string) {
+    const body: Record<string, unknown> = {}
+    if (amountMinor !== null) body.amount_minor = amountMinor
+    if (reason) body.reason = reason
+    return (await apiClient.post<RefundResource>(org(id, `/orders/${encodeURIComponent(orderId)}/refunds`), body, { idempotencyKey })).data
+  },
+  async cancel(id: string, orderId: string) {
+    return (await apiClient.post<OrderDetail>(org(id, `/orders/${encodeURIComponent(orderId)}/cancel`), {})).data
+  },
+  async resend(id: string, orderId: string) {
+    return (await apiClient.post<{ queued: boolean }>(org(id, `/orders/${encodeURIComponent(orderId)}/resend-confirmation`))).data
+  },
+  async retryRefund(id: string, refundId: string) {
+    return (await apiClient.post<RefundResource>(org(id, `/refunds/${encodeURIComponent(refundId)}/retry`))).data
   },
 }
