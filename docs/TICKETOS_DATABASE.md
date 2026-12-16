@@ -109,6 +109,62 @@ hierboven met deze aanvullingen:
 -   `audit_logs` (§13): + `support_session_id`, `actor_credential_id`;
     foreign key op `organization_id`.
 
+### Sprint 2-aanvullingen (ADR-0012, status Proposed)
+
+De migraties `2026_12_16_000100` t/m `000300` implementeren §4, §5 en
+een deel van §6 en §7. De afwijkingen en aanvullingen:
+
+-   Alle tijdstippen zijn UTC `DATETIME`; `events.timezone` en
+    `venues.timezone` bewaren de IANA-zone.
+-   Elke tenantgebonden tabel heeft `organization_id` met een foreign
+    key en een `public_id` (ULID) voor de API. Dat geldt voor `venues`,
+    `events`, `access_zones`, `ticket_types`, `ticket_price_rules`,
+    `sales_channels`, `inventory`, `promotions` en `reservations`.
+-   `venues`: + `public_id`, `status`.
+-   `events`: + `doors_open_at`, `currency`, `capacity` (optionele
+    plafondwaarde over alle ticket types), `max_tickets_per_order`,
+    `publish_at`, `cancelled_at`, `created_by`. Statussen: `draft`,
+    `scheduled`, `published`, `sales_paused`, `sold_out`, `completed`,
+    `cancelled`.
+-   `membership_roles.event_id` krijgt nu de foreign key naar `events`,
+    voorbereid in Sprint 1.
+-   **Nieuw** `ticket_type_localizations` (`ticket_type_id`, `locale`,
+    `name`, `description`; uniek paar).
+-   `ticket_types`: + `admits` (personen per ticket, voor groep en
+    combi), `valid_from`/`valid_until` (dag- en seizoenstickets),
+    `visibility`, `access_code_hash` (SHA-256 van de presale-code, nooit
+    plaintext), `sort_order`. `tax_rate_id` is uitgesteld (bruto
+    prijzen).
+-   **Nieuw** `ticket_type_sales_channels` (koppeltabel). Is er geen
+    koppeling, dan is het type in alle actieve kanalen te koop.
+-   `ticket_price_rules`: + `public_id`, `organization_id`.
+    `conditions_json` is uitgesteld.
+-   `inventory`: + `organization_id`. Unsigned kolommen plus de
+    constraint
+    `inventory_quantities_check CHECK (reserved_quantity + sold_quantity <= total_quantity)`.
+    `inventory_allocations` is uitgesteld: alle kanalen delen één
+    voorraad.
+-   `sales_channels`: + `public_id`. Standaardkanalen per organisatie:
+    `marketplace`, `organizer_store`, `partner_api`, `box_office`
+    (`pos`).
+-   `promotions`: + `public_id`, `name`, `currency` (verplicht bij een
+    vast bedrag), constraint
+    `promotions_usage_check CHECK (usage_limit IS NULL OR usage_count <= usage_limit)`,
+    en de koppeltabel `promotion_ticket_types`. `discount_type`:
+    `percentage` (basispunten) of `fixed_amount`. `rules_json` is
+    uitgesteld. `promotion_redemptions` volgt met orders.
+-   `reservations`: + `sales_channel_id`, `promotion_id`, `currency`,
+    `subtotal_minor`, `discount_minor`, `total_minor`, `request_hash`,
+    `actor_type`, `created_by_user_id`, `api_credential_id`,
+    `released_at`/`expired_at`/`converted_at`. `order_id` volgt met
+    orders. Indexen `(status, expires_at)` voor de expiry-job en
+    `(event_id, status)`.
+-   `reservation_items`: + `inventory_id`, `price_rule_id`,
+    `description_snapshot`, `discount_minor`, `line_total_minor` (een
+    prijssnapshot). Uniek `(reservation_id, ticket_type_id)`.
+-   `idempotency_records` is uitgesteld. Reservaties gebruiken de unieke
+    sleutel op de rij plus `request_hash` (ADR-0012 §7).
+
 ## 3. Organisatieconfiguratie en branding
 
 ### `organization_domains`

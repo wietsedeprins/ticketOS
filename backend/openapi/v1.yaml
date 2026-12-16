@@ -40,6 +40,10 @@ tags:
     description: API-key authenticated integration endpoints.
   - name: Platform
     description: Platform administration and support mode.
+  - name: Catalog
+    description: Venues, events, access zones, ticket types, price phases, sales channels and promotions.
+  - name: Inventory
+    description: Reservations on the one shared inventory used by every sales channel.
 paths:
   /health:
     get:
@@ -2660,6 +2664,1794 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/venues:
+    get:
+      tags:
+      - Catalog
+      operationId: listVenues
+      summary: List venues
+      description: 'Permission: `events.view`. API scope: `events:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: Cursor paginated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/VenueResource'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Catalog
+      operationId: createVenue
+      summary: Create a venue
+      description: 'Permission: `events.manage`. API scope: `events:write`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VenueInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/VenueResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/venues/{venue}:
+    get:
+      tags:
+      - Catalog
+      operationId: getVenue
+      summary: Show a venue
+      description: 'Permission: `events.view`. API scope: `events:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: venue
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Venue.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/VenueResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags:
+      - Catalog
+      operationId: updateVenue
+      summary: Update a venue
+      description: 'Permission: `events.manage`. API scope: `events:write`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: venue
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VenueInput'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/VenueResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/events:
+    get:
+      tags:
+      - Catalog
+      operationId: listEvents
+      summary: List events
+      description: 'Permission: `events.view (organization-wide or per event)`. API scope: `events:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that
+        declare a scope) or the caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/PageCursor'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - draft
+          - scheduled
+          - published
+          - sales_paused
+          - sold_out
+          - completed
+          - cancelled
+      responses:
+        '200':
+          description: Ordered by start. Members with only event-scoped roles see only those events.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EventResource'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Catalog
+      operationId: createEvent
+      summary: Create an event (status draft)
+      description: 'Times are ISO 8601 and stored in UTC; a value without offset is local time in the event timezone (`timezone`, IANA). This also applies to ticket type and price rule windows. Defaults: timezone of the venue, else the organization; currency from configuration.
+
+
+        Permission: `events.manage (organization-wide)`. API scope: `events:write`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the
+        caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventInput'
+      responses:
+        '201':
+          description: Created as `draft`.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/EventResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/events/{event}:
+    get:
+      tags:
+      - Catalog
+      operationId: getEvent
+      summary: Show an event
+      description: 'Permission: `events.view`. API scope: `events:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Event.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/EventResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags:
+      - Catalog
+      operationId: updateEvent
+      summary: Update an event
+      description: 'Status changes only through `/publish` and `/status`. `currency` and `slug` are locked once the event left draft (`409 event_field_locked`); completed/cancelled events are read-only (`409
+        event_not_editable`).
+
+
+        Permission: `events.manage`. API scope: `events:write`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventInput'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/EventResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/events/{event}/publish:
+    post:
+      tags:
+      - Catalog
+      operationId: publishEvent
+      summary: Publish now or schedule publication
+      description: 'Requires an active organization, an end in the future and at least one active or paused ticket type (`409 organization_not_active`, `event_already_ended`, `event_without_ticket_types`,
+        `invalid_status_transition`).
+
+
+        Permission: `events.manage`. API scope: `events:write`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                publish_at:
+                  type:
+                  - string
+                  - 'null'
+                  format: date-time
+                  description: 'Future time: status `scheduled`; the scheduler publishes it.'
+      responses:
+        '200':
+          description: Published or scheduled.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/EventResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/events/{event}/status:
+    post:
+      tags:
+      - Catalog
+      operationId: changeEventStatus
+      summary: Change the event status
+      description: 'State machine: draft → scheduled/published/cancelled; scheduled → draft/published/cancelled; published → sales_paused/sold_out/completed/cancelled; sales_paused and sold_out → published/completed/cancelled
+        (and each other); completed and cancelled are final. Only `published` accepts reservations. Cancelling releases all active reservations. Invalid transitions: `409 invalid_status_transition` with `details.allowed`.
+
+
+        Permission: `events.manage`. API scope: `events:write`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status:
+                  type: string
+                  enum:
+                  - draft
+                  - published
+                  - sales_paused
+                  - sold_out
+                  - completed
+                  - cancelled
+              required:
+              - status
+      responses:
+        '200':
+          description: Changed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/EventResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/events/{event}/availability:
+    get:
+      tags:
+      - Catalog
+      operationId: getEventAvailability
+      summary: Live availability per ticket type
+      description: 'Permission: `events.view`. API scope: `events:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: 'Shared inventory: one stock per ticket type for every channel.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/EventAvailability'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/events/{event}/access-zones:
+    get:
+      tags:
+      - Catalog
+      operationId: listAccessZones
+      summary: List access/scan zones
+      description: 'Permission: `events.view`. API scope: `events:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Zones of this event.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AccessZoneResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Catalog
+      operationId: createAccessZone
+      summary: Create an access zone
+      description: 'Permission: `events.manage`. API scope: `events:write`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{1,40}$
+                name:
+                  type: string
+                description:
+                  type:
+                  - string
+                  - 'null'
+                capacity:
+                  type:
+                  - integer
+                  - 'null'
+                is_default:
+                  type: boolean
+                status:
+                  type: string
+                  enum:
+                  - active
+                  - archived
+              required:
+              - code
+              - name
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AccessZoneResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/events/{event}/access-zones/{accessZone}:
+    patch:
+      tags:
+      - Catalog
+      operationId: updateAccessZone
+      summary: Update an access zone
+      description: 'Permission: `events.manage`. API scope: `events:write`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      - name: accessZone
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type:
+                  - string
+                  - 'null'
+                capacity:
+                  type:
+                  - integer
+                  - 'null'
+                is_default:
+                  type: boolean
+                status:
+                  type: string
+                  enum:
+                  - active
+                  - archived
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AccessZoneResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/events/{event}/ticket-types:
+    get:
+      tags:
+      - Catalog
+      operationId: listTicketTypes
+      summary: List ticket types
+      description: 'Permission: `events.view`. API scope: `events:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: With inventory counters.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TicketTypeResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Catalog
+      operationId: createTicketType
+      summary: Create a ticket type and its inventory
+      description: '`capacity` becomes the shared inventory of this ticket type. Category rules: free_registration ⇔ price 0; group admits ≥ 2; combi needs ≥ 2 zones; day/weekend/season/subscription need
+        valid_from/valid_until; membership needs an access code. The sum of capacity × admits may not exceed the event capacity (`409 event_capacity_exceeded`).
+
+
+        Permission: `events.manage`. API scope: `events:write`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketTypeInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TicketTypeResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/events/{event}/ticket-types/{ticketType}:
+    get:
+      tags:
+      - Catalog
+      operationId: getTicketType
+      summary: Show a ticket type
+      description: 'Permission: `events.view`. API scope: `events:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      - name: ticketType
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Ticket type.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TicketTypeResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags:
+      - Catalog
+      operationId: updateTicketType
+      summary: Update a ticket type
+      description: 'Lowering `capacity` below reserved + sold answers `409 capacity_below_allocated`. `code` is immutable. `access_code: null` removes the code.
+
+
+        Permission: `events.manage`. API scope: `events:write`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      - name: ticketType
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TicketTypeInput'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TicketTypeResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/events/{event}/ticket-types/{ticketType}/price-rules:
+    get:
+      tags:
+      - Catalog
+      operationId: listPriceRules
+      summary: List price phases
+      description: 'Permission: `events.view`. API scope: `events:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      - name: ticketType
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Highest priority first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PriceRuleResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Catalog
+      operationId: createPriceRule
+      summary: Add a price phase (early bird, late, ...)
+      description: 'The active rule with the highest priority (newest on a tie) whose window contains "now" sets the unit price; otherwise the base price applies. Not allowed on free registrations. No DELETE:
+        deactivate with `status: inactive`.
+
+
+        Permission: `events.manage`. API scope: `events:write`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      - name: ticketType
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriceRuleInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PriceRuleResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/events/{event}/ticket-types/{ticketType}/price-rules/{priceRule}:
+    patch:
+      tags:
+      - Catalog
+      operationId: updatePriceRule
+      summary: Update a price phase
+      description: 'Permission: `events.manage`. API scope: `events:write`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: event
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      - name: ticketType
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      - name: priceRule
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriceRuleInput'
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PriceRuleResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/sales-channels:
+    get:
+      tags:
+      - Catalog
+      operationId: listSalesChannels
+      summary: List sales channels
+      description: 'Channels label where a sale happens; they all draw from the same inventory.
+
+
+        Permission: `events.view`. API scope: `events:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      responses:
+        '200':
+          description: 'Default channels: marketplace, organizer_store, partner_api, box_office.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SalesChannelResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Catalog
+      operationId: createSalesChannel
+      summary: Create a sales channel
+      description: 'Permission: `organization.update`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the
+        caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                key:
+                  type: string
+                  pattern: ^[a-z0-9_]{2,40}$
+                name:
+                  type: string
+                channel_type:
+                  type: string
+                  enum:
+                  - marketplace
+                  - organizer_store
+                  - partner_api
+                  - pos
+              required:
+              - key
+              - name
+              - channel_type
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SalesChannelResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/sales-channels/{salesChannel}:
+    patch:
+      tags:
+      - Catalog
+      operationId: updateSalesChannel
+      summary: Rename or (de)activate a sales channel
+      description: 'Permission: `organization.update`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the
+        caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: salesChannel
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                status:
+                  type: string
+                  enum:
+                  - active
+                  - inactive
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SalesChannelResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/promotions:
+    get:
+      tags:
+      - Catalog
+      operationId: listPromotions
+      summary: List promotion codes
+      description: 'Permission: `marketing.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PromotionResource'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Catalog
+      operationId: createPromotion
+      summary: Create a promotion code
+      description: '`percentage` discounts are in basis points (1–10000), rounded half up per line; `fixed_per_ticket` in minor units, capped at the unit price. Codes are case-insensitive and unique per organization.
+
+
+        Permission: `marketing.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromotionInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PromotionResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/promotions/{promotion}:
+    get:
+      tags:
+      - Catalog
+      operationId: getPromotion
+      summary: Show a promotion code
+      description: 'Permission: `marketing.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: promotion
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Promotion.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PromotionResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    patch:
+      tags:
+      - Catalog
+      operationId: updatePromotion
+      summary: Update a promotion code
+      description: 'Code, discount and scope are fixed after creation. `usage_limit` cannot go below `usage_count`.
+
+
+        Permission: `marketing.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: promotion
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                starts_at:
+                  type:
+                  - string
+                  - 'null'
+                  format: date-time
+                ends_at:
+                  type:
+                  - string
+                  - 'null'
+                  format: date-time
+                usage_limit:
+                  type:
+                  - integer
+                  - 'null'
+                status:
+                  type: string
+                  enum:
+                  - active
+                  - inactive
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PromotionResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/reservations:
+    post:
+      tags:
+      - Inventory
+      operationId: createReservation
+      summary: Reserve tickets (temporary hold)
+      description: 'Atomically holds stock from the one shared inventory of each ticket type (row locks in a fixed order, conditional updates, database CHECK constraint). Prices, discounts and totals are
+        computed server-side; price fields in the request are ignored. The hold expires after the configured TTL (default 15 minutes) and is then released exactly once. API keys sell through the `partner_api`
+        channel, members through `pos` (`box_office`). Errors: `409 inventory_unavailable` (with `details.items`), `event_not_on_sale`, `sales_window_closed`, `promotion_exhausted`, `idempotency_key_conflict`;
+        `422 ticket_type_unavailable`, `ticket_type_not_in_channel`, `quantity_below_minimum`, `quantity_above_maximum`, `order_limit_exceeded`, `promotion_invalid`; `403 sales_channel_not_allowed`; `400
+        idempotency_key_required` / `idempotency_key_invalid`. Rate limited per credential/user (`reservations`).
+
+
+        Permission: `tickets.sell (for this event)`. API scope: `orders:create`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s
+        own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: Client-chosen key, 8–128 of `A-Za-z0-9_-:.`. The same key with the same request replays the original reservation; with another request it answers `409 idempotency_key_conflict`.
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_\-:.]{8,128}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationInput'
+      responses:
+        '201':
+          description: Reservation created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ReservationResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Idempotent-Replayed:
+              description: '`true` when this response replays an earlier request with the same Idempotency-Key.'
+              schema:
+                type: string
+                enum:
+                - 'true'
+                - 'false'
+            Cache-Control:
+              description: '`no-store`.'
+              schema:
+                type: string
+        '200':
+          description: Replay of an earlier request with the same Idempotency-Key.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ReservationResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Idempotent-Replayed:
+              description: '`true` when this response replays an earlier request with the same Idempotency-Key.'
+              schema:
+                type: string
+                enum:
+                - 'true'
+                - 'false'
+            Cache-Control:
+              description: '`no-store`.'
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/reservations/{reservation}:
+    get:
+      tags:
+      - Inventory
+      operationId: getReservation
+      summary: Show a reservation
+      description: 'API keys see only reservations they created.
+
+
+        Permission: `own reservation, or orders.view for its event`. API scope: `orders:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope)
+        or the caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: reservation
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Reservation (an overdue hold is expired on read).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ReservationResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      tags:
+      - Inventory
+      operationId: releaseReservation
+      summary: Release a reservation (give stock back)
+      description: 'A converted reservation cannot be released (`409 reservation_not_active`).
+
+
+        Permission: `own reservation, or orders.manage for its event`. API scope: `orders:create`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare
+        a scope) or the caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: reservation
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: 'Released (idempotent: a repeated call returns the same state).'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ReservationResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 components:
   parameters:
     OrganizationId:
@@ -2737,7 +4529,7 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
     Conflict:
-      description: State conflict (`last_owner`, `already_member`, `invitation_already_pending`, `role_in_use`, ...).
+      description: State conflict (`last_owner`, `already_member`, `inventory_unavailable`, `event_not_on_sale`, `idempotency_key_conflict`, `invalid_status_transition`, ...).
       content:
         application/json:
           schema:
@@ -3453,6 +5245,975 @@ components:
               - 'null'
               format: date-time
             ended_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    VenueInput:
+      type: object
+      properties:
+        name:
+          type: string
+        address_line1:
+          type:
+          - string
+          - 'null'
+        address_line2:
+          type:
+          - string
+          - 'null'
+        postal_code:
+          type:
+          - string
+          - 'null'
+        city:
+          type:
+          - string
+          - 'null'
+        country_code:
+          type: string
+          pattern: ^[A-Z]{2}$
+        timezone:
+          type: string
+          description: IANA zone, e.g. Europe/Brussels.
+        capacity:
+          type:
+          - integer
+          - 'null'
+        status:
+          type: string
+          enum:
+          - active
+          - archived
+          description: Update only.
+    VenueResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: venue
+        attributes:
+          type: object
+          properties:
+            name:
+              type: string
+            address_line1:
+              type:
+              - string
+              - 'null'
+            address_line2:
+              type:
+              - string
+              - 'null'
+            postal_code:
+              type:
+              - string
+              - 'null'
+            city:
+              type:
+              - string
+              - 'null'
+            country_code:
+              type: string
+            timezone:
+              type: string
+            capacity:
+              type:
+              - integer
+              - 'null'
+            status:
+              type: string
+              enum:
+              - active
+              - archived
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            updated_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    EventInput:
+      type: object
+      properties:
+        name:
+          type: string
+        slug:
+          type:
+          - string
+          - 'null'
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+        description:
+          type:
+          - string
+          - 'null'
+        venue_id:
+          type:
+          - string
+          - 'null'
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        doors_open_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        timezone:
+          type:
+          - string
+          - 'null'
+        currency:
+          type:
+          - string
+          - 'null'
+          enum:
+          - EUR
+          - null
+        visibility:
+          type: string
+          enum:
+          - public
+          - unlisted
+          - private
+        capacity:
+          type:
+          - integer
+          - 'null'
+        max_tickets_per_order:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 100
+        sales_starts_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        sales_ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        terms_version:
+          type:
+          - string
+          - 'null'
+        translations:
+          type: object
+          description: Keyed by locale (`nl`, `fr`, `en`). On update the given set replaces the stored translations.
+          propertyNames:
+            enum:
+            - nl
+            - fr
+            - en
+          additionalProperties:
+            type: object
+            properties:
+              name:
+                type: string
+              description:
+                type:
+                - string
+                - 'null'
+              terms_text:
+                type:
+                - string
+                - 'null'
+            required:
+            - name
+    EventResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: event
+        attributes:
+          type: object
+          properties:
+            name:
+              type: string
+            slug:
+              type: string
+            description:
+              type:
+              - string
+              - 'null'
+            status:
+              type: string
+              enum:
+              - draft
+              - scheduled
+              - published
+              - sales_paused
+              - sold_out
+              - completed
+              - cancelled
+            visibility:
+              type: string
+            starts_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            ends_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            doors_open_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            timezone:
+              type: string
+            currency:
+              type: string
+            capacity:
+              type:
+              - integer
+              - 'null'
+            max_tickets_per_order:
+              type: integer
+            sales_starts_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            sales_ends_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            publish_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            published_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            cancelled_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            terms_version:
+              type:
+              - string
+              - 'null'
+            venue:
+              type:
+              - object
+              - 'null'
+              properties:
+                id:
+                  type: string
+                name:
+                  type: string
+            translations:
+              type: object
+              description: Keyed by locale (`nl`, `fr`, `en`). On update the given set replaces the stored translations.
+              propertyNames:
+                enum:
+                - nl
+                - fr
+                - en
+              additionalProperties:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  description:
+                    type:
+                    - string
+                    - 'null'
+                  terms_text:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - name
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            updated_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    EventAvailability:
+      type: object
+      properties:
+        event_id:
+          type: string
+        status:
+          type: string
+        currency:
+          type: string
+        ticket_types:
+          type: array
+          items:
+            type: object
+            properties:
+              ticket_type_id:
+                type: string
+              code:
+                type: string
+              name:
+                type: string
+              status:
+                type: string
+              total:
+                type: integer
+              reserved:
+                type: integer
+              sold:
+                type: integer
+              available:
+                type: integer
+              current_price_minor:
+                type: integer
+                description: Integer minor units (cents).
+              currency:
+                type: string
+              on_sale:
+                type: boolean
+    AccessZoneResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: access_zone
+        attributes:
+          type: object
+          properties:
+            code:
+              type: string
+            name:
+              type: string
+            description:
+              type:
+              - string
+              - 'null'
+            capacity:
+              type:
+              - integer
+              - 'null'
+            is_default:
+              type: boolean
+            status:
+              type: string
+      required:
+      - id
+      - type
+      - attributes
+    TicketTypeInput:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,40}$
+          description: Create only.
+        name:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        category:
+          type: string
+          enum:
+          - standard
+          - early_bird
+          - regular
+          - late_bird
+          - vip
+          - backstage
+          - premium
+          - group
+          - combi
+          - free_registration
+          - day
+          - weekend
+          - season
+          - subscription
+          - presale
+          - membership
+        price_minor:
+          type: integer
+          minimum: 0
+          description: Gross consumer price in minor units.
+        capacity:
+          type: integer
+          minimum: 0
+        min_per_order:
+          type: integer
+          minimum: 1
+        max_per_order:
+          type: integer
+          minimum: 1
+        admits:
+          type: integer
+          minimum: 1
+        sales_starts_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        sales_ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        valid_from:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        valid_until:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        status:
+          type: string
+          enum:
+          - draft
+          - active
+          - paused
+          - archived
+        visibility:
+          type: string
+          enum:
+          - public
+          - hidden
+        access_code:
+          type:
+          - string
+          - 'null'
+          minLength: 4
+          maxLength: 64
+          description: Presale/membership code; only its hash is stored.
+        transfer_allowed:
+          type: boolean
+        personalization_required:
+          type: boolean
+        sort_order:
+          type: integer
+        sales_channels:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: Channel keys; null/absent = all channels.
+        access_zone_ids:
+          type: array
+          items:
+            type: string
+        translations:
+          type: object
+          description: Keyed by locale (`nl`, `fr`, `en`). On update the given set replaces the stored translations.
+          propertyNames:
+            enum:
+            - nl
+            - fr
+            - en
+          additionalProperties:
+            type: object
+            properties:
+              name:
+                type: string
+              description:
+                type:
+                - string
+                - 'null'
+            required:
+            - name
+    TicketTypeResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: ticket_type
+        attributes:
+          type: object
+          properties:
+            code:
+              type: string
+            name:
+              type: string
+            description:
+              type:
+              - string
+              - 'null'
+            category:
+              type: string
+              enum:
+              - standard
+              - early_bird
+              - regular
+              - late_bird
+              - vip
+              - backstage
+              - premium
+              - group
+              - combi
+              - free_registration
+              - day
+              - weekend
+              - season
+              - subscription
+              - presale
+              - membership
+            price_minor:
+              type: integer
+              description: Integer minor units (cents).
+            currency:
+              type: string
+            min_per_order:
+              type: integer
+            max_per_order:
+              type: integer
+            admits:
+              type: integer
+            sales_starts_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            sales_ends_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            valid_from:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            valid_until:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            status:
+              type: string
+            visibility:
+              type: string
+            has_access_code:
+              type: boolean
+            transfer_allowed:
+              type: boolean
+            personalization_required:
+              type: boolean
+            sort_order:
+              type: integer
+            inventory:
+              type:
+              - object
+              - 'null'
+              properties:
+                total:
+                  type: integer
+                reserved:
+                  type: integer
+                sold:
+                  type: integer
+                available:
+                  type: integer
+            access_zone_ids:
+              type: array
+              items:
+                type: string
+            sales_channels:
+              type: array
+              items:
+                type: string
+            translations:
+              type: object
+              description: Keyed by locale (`nl`, `fr`, `en`). On update the given set replaces the stored translations.
+              propertyNames:
+                enum:
+                - nl
+                - fr
+                - en
+              additionalProperties:
+                type: object
+                properties:
+                  name:
+                    type: string
+                  description:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - name
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            updated_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    PriceRuleInput:
+      type: object
+      properties:
+        name:
+          type: string
+        price_minor:
+          type: integer
+          minimum: 1
+        starts_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        priority:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        status:
+          type: string
+          enum:
+          - active
+          - inactive
+    PriceRuleResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: price_rule
+        attributes:
+          type: object
+          properties:
+            name:
+              type: string
+            price_minor:
+              type: integer
+              description: Integer minor units (cents).
+            starts_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            ends_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            priority:
+              type: integer
+            status:
+              type: string
+      required:
+      - id
+      - type
+      - attributes
+    SalesChannelResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: sales_channel
+        attributes:
+          type: object
+          properties:
+            key:
+              type: string
+            name:
+              type: string
+            channel_type:
+              type: string
+              enum:
+              - marketplace
+              - organizer_store
+              - partner_api
+              - pos
+            status:
+              type: string
+      required:
+      - id
+      - type
+      - attributes
+    PromotionInput:
+      type: object
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{3,40}$
+        name:
+          type: string
+        discount_type:
+          type: string
+          enum:
+          - percentage
+          - fixed_per_ticket
+        discount_value:
+          type: integer
+          minimum: 1
+        currency:
+          type:
+          - string
+          - 'null'
+        event_id:
+          type:
+          - string
+          - 'null'
+        ticket_type_ids:
+          type: array
+          items:
+            type: string
+        starts_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        ends_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        usage_limit:
+          type:
+          - integer
+          - 'null'
+        status:
+          type: string
+          enum:
+          - active
+          - inactive
+      required:
+      - code
+      - name
+      - discount_type
+      - discount_value
+    PromotionResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: promotion
+        attributes:
+          type: object
+          properties:
+            code:
+              type: string
+            name:
+              type: string
+            discount_type:
+              type: string
+            discount_value:
+              type: integer
+            currency:
+              type:
+              - string
+              - 'null'
+            event_id:
+              type:
+              - string
+              - 'null'
+            ticket_type_ids:
+              type: array
+              items:
+                type: string
+            starts_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            ends_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            usage_limit:
+              type:
+              - integer
+              - 'null'
+            usage_count:
+              type: integer
+            status:
+              type: string
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    ReservationInput:
+      type: object
+      properties:
+        event_id:
+          type: string
+        sales_channel:
+          type:
+          - string
+          - 'null'
+          description: Channel key; must be a channel type the caller may use.
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            properties:
+              ticket_type_id:
+                type: string
+              quantity:
+                type: integer
+                minimum: 1
+            required:
+            - ticket_type_id
+            - quantity
+        promotion_code:
+          type:
+          - string
+          - 'null'
+        access_code:
+          type:
+          - string
+          - 'null'
+      required:
+      - event_id
+      - items
+    ReservationResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: reservation
+        attributes:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+              - active
+              - released
+              - expired
+              - converted
+            event_id:
+              type: string
+            sales_channel:
+              type: string
+            promotion_code:
+              type:
+              - string
+              - 'null'
+            currency:
+              type: string
+            subtotal_minor:
+              type: integer
+              description: Integer minor units (cents).
+            discount_minor:
+              type: integer
+              description: Integer minor units (cents).
+            total_minor:
+              type: integer
+              description: Integer minor units (cents).
+            expires_at:
+              type: string
+              format: date-time
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  ticket_type_id:
+                    type: string
+                  description:
+                    type: string
+                  quantity:
+                    type: integer
+                  unit_price_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+                  discount_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+                  line_total_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+            released_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            expired_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            converted_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            created_at:
               type:
               - string
               - 'null'

@@ -15,6 +15,7 @@ use App\Domain\Organizations\Enums\OrganizationStatus;
 use App\Domain\Organizations\Models\Membership;
 use App\Domain\Organizations\Models\Organization;
 use App\Domain\Tenancy\TenantContext;
+use App\Domain\Ticketing\Services\SalesChannelService;
 use App\Exceptions\ApiException;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +29,10 @@ final class OrganizationService
         'country_code', 'default_locale', 'timezone',
     ];
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly SalesChannelService $salesChannels,
+    ) {}
 
     /**
      * Registers an organization. The creator becomes its first owner. New
@@ -64,6 +68,8 @@ final class OrganizationService
                 ->firstOrFail();
 
             $membership->roles()->attach($ownerRole->id, ['assigned_by' => $creator->id]);
+            // Every organization sells from one inventory through these channels.
+            $this->salesChannels->provisionDefaults($organization);
 
             $this->audit->record(new AuditEntry(
                 'organization.created',

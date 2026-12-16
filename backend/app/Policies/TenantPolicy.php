@@ -28,6 +28,23 @@ abstract class TenantPolicy
         return $context->isInitialized() && $context->allows($permission);
     }
 
+    /**
+     * Permission for one event: organization-wide grants plus grants scoped
+     * to this event (membership_roles.event_id, event-scopable permissions).
+     */
+    protected function allowsForEvent(string $permission, int $eventId): bool
+    {
+        $context = $this->context();
+
+        return $context->isInitialized() && $context->allows($permission, $eventId);
+    }
+
+    /** API credentials reach a policy only through a route that demanded their scope. */
+    protected function isCredential(): bool
+    {
+        return $this->context()->credential() !== null;
+    }
+
     protected function owns(Model $model): bool
     {
         $context = $this->context();

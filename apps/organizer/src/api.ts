@@ -3,12 +3,16 @@ import {
   createAuthApi,
   createSession,
   type ApiCredentialResource,
+  type EventAvailability,
+  type EventResource,
+  type EventStatus,
   type InvitationResource,
   type MembershipKind,
   type MembershipResource,
   type OrganizationResource,
   type PermissionCatalog,
   type RoleResource,
+  type TicketTypeResource,
 } from '@ticketos/shared'
 import { i18n } from './i18n'
 
@@ -70,6 +74,31 @@ export const organizerApi = {
   },
   async revokeApiCredential(id: string, credentialId: string) {
     return (await apiClient.post<ApiCredentialResource>(org(id, `/api-credentials/${encodeURIComponent(credentialId)}/revoke`))).data
+  },
+  async events(id: string) {
+    return (await apiClient.get<EventResource[]>(org(id, '/events?page[limit]=100'))).data
+  },
+  /** Times without offset are interpreted server-side in the event's timezone. */
+  async createEvent(id: string, payload: { name: string; starts_at: string; ends_at: string; timezone: string; capacity?: number | null }) {
+    return (await apiClient.post<EventResource>(org(id, '/events'), payload)).data
+  },
+  async event(id: string, eventId: string) {
+    return (await apiClient.get<EventResource>(org(id, `/events/${encodeURIComponent(eventId)}`))).data
+  },
+  async publishEvent(id: string, eventId: string) {
+    return (await apiClient.post<EventResource>(org(id, `/events/${encodeURIComponent(eventId)}/publish`))).data
+  },
+  async setEventStatus(id: string, eventId: string, status: Exclude<EventStatus, 'scheduled' | 'draft'>) {
+    return (await apiClient.post<EventResource>(org(id, `/events/${encodeURIComponent(eventId)}/status`), { status })).data
+  },
+  async ticketTypes(id: string, eventId: string) {
+    return (await apiClient.get<TicketTypeResource[]>(org(id, `/events/${encodeURIComponent(eventId)}/ticket-types`))).data
+  },
+  async createTicketType(id: string, eventId: string, payload: { code: string; name: string; category: string; price_minor: number; capacity: number; status: 'draft' | 'active' }) {
+    return (await apiClient.post<TicketTypeResource>(org(id, `/events/${encodeURIComponent(eventId)}/ticket-types`), payload)).data
+  },
+  async availability(id: string, eventId: string) {
+    return (await apiClient.get<EventAvailability>(org(id, `/events/${encodeURIComponent(eventId)}/availability`))).data
   },
   async permissionCatalog() {
     return (await apiClient.get<PermissionCatalog>('/permissions')).data

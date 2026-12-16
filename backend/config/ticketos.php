@@ -18,6 +18,8 @@ return [
         'auth_mail_per_minute' => (int) env('TICKETOS_RATE_LIMIT_AUTH_MAIL_PER_MINUTE', 6),
         // Default for API credentials without their own limit.
         'api_credential_per_minute' => (int) env('TICKETOS_RATE_LIMIT_API_CREDENTIAL_PER_MINUTE', 600),
+        // Reservation attempts per API credential or user.
+        'reservations_per_minute' => (int) env('TICKETOS_RATE_LIMIT_RESERVATIONS_PER_MINUTE', 120),
     ],
 
     // Frontend base URLs used in e-mails (verification, reset, invitations).
@@ -52,6 +54,27 @@ return [
         'ttl_hours' => (int) env('TICKETOS_EXPORT_TTL_HOURS', 24),
     ],
 
+    'inventory' => [
+        // How long a reservation holds stock. Server-defined (API §3); the
+        // client can neither choose nor extend it.
+        'reservation_ttl_minutes' => (int) env('TICKETOS_RESERVATION_TTL_MINUTES', 15),
+        // Applies when an event sets no own maximum (PRD §4.5).
+        'default_max_tickets_per_order' => (int) env('TICKETOS_DEFAULT_MAX_TICKETS_PER_ORDER', 20),
+        // Upper bound an organizer can configure per ticket type and per event.
+        'max_tickets_per_order_cap' => 100,
+        // Hidden ticket types without an access code are only sold through
+        // these channel types (box office, partners), never on a storefront.
+        'hidden_ticket_channels' => ['pos', 'partner_api'],
+        'expire_batch_size' => 500,
+    ],
+
+    'events' => [
+        'default_currency' => env('TICKETOS_DEFAULT_CURRENCY', 'EUR'),
+        // Allowed currencies (ISO 4217). Amounts are integer minor units.
+        'currencies' => ['EUR'],
+        'locales' => ['nl', 'fr', 'en'],
+    ],
+
     'support' => [
         'default_minutes' => 60,
         'max_minutes' => (int) env('TICKETOS_SUPPORT_MAX_MINUTES', 120),
@@ -61,6 +84,7 @@ return [
         'permissions' => [
             'read_only' => [
                 Permission::ORGANIZATION_VIEW,
+                Permission::EVENTS_VIEW,
                 Permission::MEMBERS_VIEW,
                 Permission::ROLES_VIEW,
                 Permission::API_CREDENTIALS_VIEW,
@@ -76,6 +100,8 @@ return [
                 Permission::ROLES_VIEW,
                 Permission::API_CREDENTIALS_VIEW,
                 Permission::AUDIT_VIEW,
+                Permission::EVENTS_VIEW,
+                Permission::EVENTS_MANAGE,
             ],
         ],
     ],

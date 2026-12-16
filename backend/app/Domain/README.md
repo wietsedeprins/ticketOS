@@ -15,9 +15,9 @@ HTTP to use-cases.
 | Tenancy        | Sprint 1 — request-scoped `TenantContext`, `BelongsToOrganization` scope |
 | ApiCredentials | Sprint 1 — scoped, hashed API keys with rotation and revocation |
 | SupportAccess  | Sprint 1 — audited platform support sessions |
-| Events         | Sprint 2 |
-| Ticketing      | Sprint 2 |
-| Inventory      | Sprint 2 |
+| Events         | Sprint 2 — venues, events, translations, access zones, lifecycle state machine |
+| Ticketing      | Sprint 2 — ticket types, price rules, sales channels, server-side price calculation |
+| Inventory      | Sprint 2 — one shared inventory per ticket type, reservations, expiry (ADR-0012) |
 | Orders         | Sprint 3 |
 | Payments       | Sprint 3 |
 | Customers      | Sprint 3 |
@@ -25,7 +25,7 @@ HTTP to use-cases.
 | Finance        | Sprint 5 |
 | Platform       | Sprint 5 |
 | Invoicing      | Sprint 5 |
-| Marketing      | Sprint 6 |
+| Marketing      | Sprint 2 — promotion codes with atomic usage limits; campaigns follow in Sprint 6 |
 | Integrations   | Sprint 6 |
 
 Rules: modules talk to each other through application services or domain

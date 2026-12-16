@@ -119,6 +119,21 @@ final class TenantContext
     }
 
     /**
+     * Events for which a member holds $permission only through an
+     * event-scoped role. Support sessions and API keys have no such grants.
+     *
+     * @return list<int>
+     */
+    public function eventIdsGranting(string $permission): array
+    {
+        if ($this->membership === null || $this->credential !== null || $this->supportSession !== null) {
+            return [];
+        }
+
+        return $this->resolver->eventIdsGranting($this->membership, $permission);
+    }
+
+    /**
      * @return list<string>
      */
     public function permissions(?int $eventId = null): array

@@ -78,6 +78,6 @@ Volledige handleiding (vereisten, poorten, logs, reset, troubleshooting):
 
 ## Stack
 
-PHP 8.4 · Laravel 13 · MariaDB 11.4 · Redis 7.4 · Nginx 1.28 · Vue 3.5 ·
+PHP 8.4 · Laravel 13 · MariaDB 13.1 · Redis 8.12 · Nginx 1.31 · Vue 3.5 ·
 TypeScript 6.0 · Tailwind CSS 4 · Vite 8 · Flutter 3.50 · Docker Compose ·
 GitHub Actions · S3-compatibele opslag (SeaweedFS lokaal).

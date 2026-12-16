@@ -54,6 +54,33 @@ final class PermissionResolver
     }
 
     /**
+     * IDs of the events for which the membership holds $permission through an
+     * event-scoped grant (organization-wide grants are not listed).
+     *
+     * @return list<int>
+     */
+    public function eventIdsGranting(Membership $membership, string $permission): array
+    {
+        if (! $membership->isActive()) {
+            return [];
+        }
+
+        $query = DB::table('membership_roles')
+            ->join('role_permissions', 'role_permissions.role_id', '=', 'membership_roles.role_id')
+            ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+            ->where('membership_roles.membership_id', $membership->id)
+            ->whereNotNull('membership_roles.event_id')
+            ->where('permissions.key', $permission)
+            ->where('permissions.event_scopable', true);
+
+        if (! $membership->kind->isStaff()) {
+            $query->where('permissions.staff_only', false);
+        }
+
+        return array_map('intval', $query->distinct()->pluck('membership_roles.event_id')->all());
+    }
+
+    /**
      * @return list<string>
      */
     public function forPlatformUser(User $user): array

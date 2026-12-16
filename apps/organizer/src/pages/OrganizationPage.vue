@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { organizerApi, session } from '../api'
 import ApiKeysPanel from '../components/ApiKeysPanel.vue'
+import EventsPanel from '../components/EventsPanel.vue'
 import InvitationsPanel from '../components/InvitationsPanel.vue'
 import MembersPanel from '../components/MembersPanel.vue'
 
@@ -16,11 +17,12 @@ const error = ref<unknown>(null)
 // Tabs only reflect the permissions the server reported; every call is
 // authorised again server-side.
 const tabs = computed(() => [
+  { key: 'events', permission: 'events.view' },
   { key: 'members', permission: 'members.view' },
   { key: 'invitations', permission: 'members.view' },
   { key: 'apiKeys', permission: 'api_credentials.view' },
 ].filter((tab) => session.can(props.id, tab.permission)))
-const active = ref<string>('members')
+const active = ref<string>('events')
 
 watch(() => props.id, async (id) => {
   organization.value = null
@@ -71,8 +73,12 @@ watch(() => props.id, async (id) => {
           {{ t(`org.tabs.${tab.key}`) }}
         </button>
       </nav>
+      <EventsPanel
+        v-if="active === 'events'"
+        :organization-id="id"
+      />
       <MembersPanel
-        v-if="active === 'members'"
+        v-else-if="active === 'members'"
         :organization-id="id"
       />
       <InvitationsPanel

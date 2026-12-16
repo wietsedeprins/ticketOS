@@ -121,6 +121,20 @@ weigeren API-keys (default deny). Het volledige contract staat in
 -   `PATCH /ticket-types/{ticketTypeId}`
 -   `GET /events/{eventId}/availability`
 
+> **Implementatie Sprint 2 (ADR-0012):**
+>
+> - De catalogus- en reservatieroutes staan genest onder
+>   `/organizations/{organizationId}`: `venues`, `events`,
+>   `events/{eventId}/{publish,status,availability,access-zones,ticket-types}`,
+>   `events/{eventId}/ticket-types/{ticketTypeId}/price-rules`,
+>   `sales-channels`, `promotions` en `reservations`.
+> - Scopes voor API-keys: `events:read`/`events:write` voor de
+>   catalogus, `orders:create`/`orders:read` voor reservaties.
+>   Verkoopkanalen beheren (schrijven) en promoties kan alleen een
+>   ingelogd lid, niet een API-key.
+> - Tijden zonder offset worden gelezen in de tijdzone van het event.
+> - De volledige specificatie staat in `backend/openapi/v1.yaml`.
+
 ### Publieke storefront
 
 -   `GET /storefront/events`
@@ -224,6 +238,28 @@ Voorbeeld reservation request:
   "promotion_code": "EARLYBIRD"
 }
 ```
+
+Sprint 2-implementatie: `POST /organizations/{organizationId}/reservations`.
+
+- Body: `event_id`, `items[]`, `sales_channel` (de kanaal-key) en
+  optioneel `promotion_code` en `access_code`.
+- Zonder `Idempotency-Key` volgt `400 idempotency_key_required`.
+- Herhaalt de client hetzelfde verzoek, dan volgt `200` met
+  `Idempotent-Replayed: true`. Dezelfde sleutel met een andere payload
+  geeft `409 idempotency_key_conflict`.
+- Andere fouten:
+
+  | Status | Codes |
+  | --- | --- |
+  | `400` | `idempotency_key_required`, `idempotency_key_invalid` |
+  | `403` | `sales_channel_not_allowed` (kanaal past niet bij de actor) |
+  | `409` | `inventory_unavailable` (met de tekorten per item), `event_not_on_sale`, `sales_window_closed`, `ticket_type_not_on_sale`, `sales_channel_inactive`, `organization_not_active`, `promotion_exhausted`, `idempotency_key_conflict`, `reservation_not_active` |
+  | `422` | `ticket_type_unavailable`, `ticket_type_not_in_channel`, `quantity_below_minimum`, `quantity_above_maximum`, `order_limit_exceeded`, `promotion_invalid`, `validation_failed` |
+
+  `ticket_type_unavailable` geldt ook voor een verborgen type zonder
+  geldige toegangscode, zodat het bestaan ervan niet lekt.
+
+- `DELETE` geeft vrij en is idempotent.
 
 Gedrag: - Server valideert eventstatus en verkoopvenster. - Server
 berekent prijs, btw en fees; clientbedragen worden genegeerd. - Voorraad

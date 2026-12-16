@@ -6,12 +6,17 @@ namespace App\Providers;
 
 use App\Domain\ApiCredentials\Models\ApiCredential;
 use App\Domain\Authorization\Models\Role;
+use App\Domain\Events\Models\Event as TicketEvent;
+use App\Domain\Events\Models\Venue;
 use App\Domain\Identity\EmailAddress;
+use App\Domain\Inventory\Models\Reservation;
+use App\Domain\Marketing\Models\Promotion;
 use App\Domain\Organizations\Models\DataExport;
 use App\Domain\Organizations\Models\Invitation;
 use App\Domain\Organizations\Models\Membership;
 use App\Domain\Organizations\Models\Organization;
 use App\Domain\Tenancy\TenantContext;
+use App\Domain\Ticketing\Models\SalesChannel;
 use App\Http\Middleware\AuthenticateUserOrApiKey;
 use App\Infrastructure\Health\Checks\DatabaseCheck;
 use App\Infrastructure\Health\Checks\RedisCheck;
@@ -19,10 +24,15 @@ use App\Infrastructure\Health\Checks\StorageCheck;
 use App\Infrastructure\Health\ReadinessProbe;
 use App\Policies\ApiCredentialPolicy;
 use App\Policies\DataExportPolicy;
+use App\Policies\EventPolicy;
 use App\Policies\InvitationPolicy;
 use App\Policies\MembershipPolicy;
 use App\Policies\OrganizationPolicy;
+use App\Policies\PromotionPolicy;
+use App\Policies\ReservationPolicy;
 use App\Policies\RolePolicy;
+use App\Policies\SalesChannelPolicy;
+use App\Policies\VenuePolicy;
 use App\Support\Correlation\CorrelationId;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
@@ -92,6 +102,11 @@ final class AppServiceProvider extends ServiceProvider
         Gate::policy(Role::class, RolePolicy::class);
         Gate::policy(ApiCredential::class, ApiCredentialPolicy::class);
         Gate::policy(DataExport::class, DataExportPolicy::class);
+        Gate::policy(Venue::class, VenuePolicy::class);
+        Gate::policy(TicketEvent::class, EventPolicy::class);
+        Gate::policy(SalesChannel::class, SalesChannelPolicy::class);
+        Gate::policy(Promotion::class, PromotionPolicy::class);
+        Gate::policy(Reservation::class, ReservationPolicy::class);
 
         // Roles are not tenant-scoped by a global scope (templates have no
         // organization), so {role} is bound explicitly: only templates and
@@ -120,6 +135,17 @@ final class AppServiceProvider extends ServiceProvider
             return $user !== null
                 ? Limit::perMinute($perMinute)->by('user:'.$user->getAuthIdentifier())
                 : Limit::perMinute($perMinute)->by('ip:'.$request->ip());
+        });
+
+        // Reservations hold stock: a separate, per-actor budget so a single
+        // client cannot lock up inventory with a flood of requests.
+        RateLimiter::for('reservations', static function (Request $request): Limit {
+            $credential = $request->attributes->get(AuthenticateUserOrApiKey::CREDENTIAL_ATTRIBUTE);
+            $perMinute = (int) config('ticketos.rate_limits.reservations_per_minute', 120);
+
+            return $credential instanceof ApiCredential
+                ? Limit::perMinute($perMinute)->by('reservations:credential:'.$credential->id)
+                : Limit::perMinute($perMinute)->by('reservations:user:'.($request->user()?->getAuthIdentifier() ?? $request->ip()));
         });
 
         // Credential stuffing: per e-mail + IP, plus a wider per-IP cap.

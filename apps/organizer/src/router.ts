@@ -12,6 +12,7 @@ declare module 'vue-router' {
 
 export const routes: RouteRecordRaw[] = [
   { path: '/', name: 'organizations', component: () => import('./pages/OrganizationsPage.vue'), meta: { auth: true } },
+  { path: '/organizations/:id/events/:eventId', name: 'event', component: () => import('./pages/EventPage.vue'), meta: { auth: true }, props: true },
   { path: '/organizations/:id', name: 'organization', component: () => import('./pages/OrganizationPage.vue'), meta: { auth: true }, props: true },
   { path: '/invitations/accept', name: 'invitation-accept', component: () => import('./pages/AcceptInvitationPage.vue'), meta: { auth: true } },
   { path: '/login', name: 'login', component: () => import('./pages/LoginPage.vue'), meta: { guest: true } },
