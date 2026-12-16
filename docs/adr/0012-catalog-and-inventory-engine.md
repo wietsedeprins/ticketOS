@@ -1,6 +1,6 @@
 # ADR-0012: Eventcatalogus en centrale voorraad-/reservatie-engine (Sprint 2)
 
-- **Status:** Proposed — wacht op goedkeuring van de producteigenaar
+- **Status:** Accepted (2026-12-16, producteigenaar)
 - **Datum:** 2026-12-16
 - **Beslissers:** producteigenaar (goedkeuring), ontwikkelteam (voorstel)
 - **Gerelateerd:** PRD §4.3–§4.6, Architecture §5–§7, Database §4–§7,

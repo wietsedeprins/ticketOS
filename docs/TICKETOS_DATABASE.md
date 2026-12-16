@@ -109,7 +109,7 @@ hierboven met deze aanvullingen:
 -   `audit_logs` (§13): + `support_session_id`, `actor_credential_id`;
     foreign key op `organization_id`.
 
-### Sprint 2-aanvullingen (ADR-0012, status Proposed)
+### Sprint 2-aanvullingen (ADR-0012, Accepted)
 
 De migraties `2026_12_16_000100` t/m `000300` implementeren §4, §5 en
 een deel van §6 en §7. De afwijkingen en aanvullingen:
