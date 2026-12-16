@@ -193,7 +193,9 @@ watch(() => [props.id, props.eventId], load, { immediate: true })
                 <th class="text-right">
                   {{ t('events.available') }}
                 </th>
-                <th>{{ t('events.statusLabel') }}</th>
+                <th class="pl-4">
+                  {{ t('events.statusLabel') }}
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -223,7 +225,7 @@ watch(() => [props.id, props.eventId], load, { immediate: true })
                 >
                   {{ row.available }}
                 </td>
-                <td>
+                <td class="pl-4">
                   {{ t(`events.ticketStatus.${row.status}`) }}
                   <span class="text-xs text-slate-500">· {{ row.on_sale ? t('events.onSale') : t('events.notOnSale') }}</span>
                 </td>
