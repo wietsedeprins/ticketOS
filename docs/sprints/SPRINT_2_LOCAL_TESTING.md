@@ -379,8 +379,14 @@ Verwacht: `201` precies 10×, `409 inventory_unavailable` 90×, daarna
 
 Tweede run binnen 15 minuten:
 
-- `201` 0× en `409` 100×, want alles is gereserveerd;
+- `201` 0×, want alles is gereserveerd;
 - toch `RESULT OK`, want de voorraad is niet gegroeid.
+- Start je de tweede run binnen dezelfde minuut, dan krijg je vooral
+  `429 too_many_requests`. Dat is de rate limit voor reservaties: 120
+  per minuut per API-key of gebruiker
+  (`TICKETOS_RATE_LIMIT_RESERVATIONS_PER_MINUTE`). De rest geeft
+  `409 inventory_unavailable`. Wacht een minuut voor een zuivere
+  `409`-run.
 
 Na 15–16 minuten staat `LAST10` weer op `available 10`.
 
@@ -456,6 +462,7 @@ docker compose down -v
 | `409 sales_window_closed` | Het verkoopvenster van het event of het ticket type is gesloten. Pas `sales_starts_at`/`sales_ends_at` aan. |
 | `403 sales_channel_not_allowed` | Het kanaal past niet bij de actor. Een API-key gebruikt `partner_api`; een lid met `tickets.sell` gebruikt `box_office`. |
 | `403 insufficient_scope` met een API-key | De key mist `orders:create` (reserveren) of `events:read` (catalogus). Maak een nieuwe key (§7.3). |
+| Veel `429 too_many_requests` | Rate limit voor reservaties (120 per minuut per actor). Wacht een minuut, of verhoog lokaal `TICKETOS_RATE_LIMIT_RESERVATIONS_PER_MINUTE` in `backend/.env` en voer `docker compose restart app` uit. |
 | `LAST10` blijft op `available 0` | De burst-test heeft alles gereserveerd. Wacht 15 minuten, of controleer of de scheduler draait: `docker compose ps scheduler` en `docker compose logs scheduler`. |
 | Concurrencytest faalt met `Too many connections` | Er zijn te weinig MariaDB-connecties of te weinig Docker-resources. `infra/docker/mariadb/conf.d/ticketos.cnf` zet `max_connections = 200`. Geef Docker Desktop meer CPU en geheugen en sluit andere stacks. |
 | Concurrencytest erg traag op een Mac | Normaal bij weinig toegewezen CPU's. Geef Docker Desktop minstens 4 CPU's. |
