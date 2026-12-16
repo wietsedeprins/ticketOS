@@ -13,6 +13,7 @@ use App\Domain\Events\Models\EventLocalization;
 use App\Domain\Events\Models\Venue;
 use App\Domain\Tenancy\TenantContext;
 use App\Exceptions\ApiException;
+use App\Support\Database\RowLockingTransaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -30,7 +31,10 @@ final class EventService
     /** Fields that may not change once an event is public: buyers relied on them. */
     private const LOCKED_AFTER_PUBLICATION = ['currency', 'slug'];
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly RowLockingTransaction $transactions,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data  validated input
@@ -66,7 +70,7 @@ final class EventService
      */
     public function update(TenantContext $context, Event $event, array $data, ?Venue $venue, bool $venueGiven, ?array $translations): Event
     {
-        return DB::transaction(function () use ($context, $event, $data, $venue, $venueGiven, $translations): Event {
+        return $this->transactions->run(function () use ($context, $event, $data, $venue, $venueGiven, $translations): Event {
             /** @var Event $locked */
             $locked = Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
 

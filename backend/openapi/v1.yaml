@@ -5660,7 +5660,7 @@ components:
           - standard
           - early_bird
           - regular
-          - late
+          - late_bird
           - vip
           - backstage
           - premium
@@ -5790,7 +5790,7 @@ components:
               - standard
               - early_bird
               - regular
-              - late
+              - late_bird
               - vip
               - backstage
               - premium

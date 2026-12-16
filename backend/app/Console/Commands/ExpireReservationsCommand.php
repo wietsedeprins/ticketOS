@@ -19,7 +19,8 @@ final class ExpireReservationsCommand extends Command
 
     public function handle(ReservationService $reservations): int
     {
-        $limit = (int) ($this->option('limit') ?? config('ticketos.inventory.expire_batch_size'));
+        // At least 1: a zero limit would never make progress and loop forever.
+        $limit = max(1, (int) ($this->option('limit') ?? config('ticketos.inventory.expire_batch_size')));
         $total = 0;
 
         // Keep going while full batches come back, so a backlog drains in one run.

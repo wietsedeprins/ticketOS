@@ -13,6 +13,7 @@ use App\Domain\Tenancy\TenantContext;
 use App\Domain\Ticketing\Enums\ActiveStatus;
 use App\Domain\Ticketing\Models\TicketType;
 use App\Exceptions\ApiException;
+use App\Support\Database\RowLockingTransaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -20,7 +21,10 @@ final class PromotionService
 {
     public const EDITABLE = ['name', 'starts_at', 'ends_at', 'usage_limit', 'status'];
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly RowLockingTransaction $transactions,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data  validated input
@@ -78,7 +82,7 @@ final class PromotionService
      */
     public function update(TenantContext $context, Promotion $promotion, array $data): Promotion
     {
-        return DB::transaction(function () use ($context, $promotion, $data): Promotion {
+        return $this->transactions->run(function () use ($context, $promotion, $data): Promotion {
             /** @var Promotion $locked */
             $locked = Promotion::query()->whereKey($promotion->id)->lockForUpdate()->firstOrFail();
             $before = $this->snapshot($locked);

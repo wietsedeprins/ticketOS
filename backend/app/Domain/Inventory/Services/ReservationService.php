@@ -20,6 +20,7 @@ use App\Domain\Ticketing\Enums\TicketVisibility;
 use App\Domain\Ticketing\Models\TicketPriceRule;
 use App\Domain\Ticketing\Models\TicketType;
 use App\Domain\Ticketing\Services\PriceCalculator;
+use App\Support\Database\RowLockingTransaction;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -46,9 +47,12 @@ use LogicException;
 final class ReservationService
 {
     /** Retries of a transaction that hit a deadlock/lock wait (InnoDB rolls it back). */
-    private const TRANSACTION_ATTEMPTS = 3;
+    private const TRANSACTION_ATTEMPTS = 5;
 
-    public function __construct(private readonly PriceCalculator $prices) {}
+    public function __construct(
+        private readonly PriceCalculator $prices,
+        private readonly RowLockingTransaction $transactions,
+    ) {}
 
     public function reserve(ReservationRequest $request): ReservationResult
     {
@@ -61,7 +65,7 @@ final class ReservationService
         }
 
         try {
-            $reservation = DB::transaction(fn (): Reservation => $this->reserveLocked($request, $hash), self::TRANSACTION_ATTEMPTS);
+            $reservation = $this->transactions->run(fn (): Reservation => $this->reserveLocked($request, $hash), self::TRANSACTION_ATTEMPTS);
         } catch (UniqueConstraintViolationException $e) {
             // A concurrent request with the same key committed first.
             $existing = $this->findByKey($organizationId, $request->idempotencyKey);
@@ -102,7 +106,7 @@ final class ReservationService
      */
     public function convert(Reservation $reservation): Reservation
     {
-        DB::transaction(function () use ($reservation): void {
+        $this->transactions->run(function () use ($reservation): void {
             $locked = $this->lockReservation($reservation->id);
 
             if ($locked === null || ! $locked->isHolding(Carbon::now())) {
@@ -433,7 +437,7 @@ final class ReservationService
      */
     private function finish(int $reservationId, ReservationStatus $target): bool
     {
-        return DB::transaction(function () use ($reservationId, $target): bool {
+        return $this->transactions->run(function () use ($reservationId, $target): bool {
             $now = Carbon::now();
             $locked = $this->lockReservation($reservationId);
 

@@ -16,8 +16,8 @@ use App\Domain\Tenancy\TenantContext;
 use App\Domain\Ticketing\Enums\TicketTypeStatus;
 use App\Domain\Ticketing\Models\TicketType;
 use App\Exceptions\ApiException;
+use App\Support\Database\RowLockingTransaction;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The event state machine (PRD §4.2). Every status change locks the event
@@ -29,6 +29,7 @@ final class EventLifecycle
     public function __construct(
         private readonly AuditLogger $audit,
         private readonly ReservationService $reservations,
+        private readonly RowLockingTransaction $transactions,
     ) {}
 
     /**
@@ -43,7 +44,7 @@ final class EventLifecycle
 
     public function transition(TenantContext $context, Event $event, EventStatus $target, ?Carbon $publishAt = null): Event
     {
-        [$updated, $before] = DB::transaction(function () use ($event, $target, $publishAt): array {
+        [$updated, $before] = $this->transactions->run(function () use ($event, $target, $publishAt): array {
             /** @var Event $locked */
             $locked = Event::query()->withoutGlobalScope('tenant')->whereKey($event->id)->lockForUpdate()->firstOrFail();
             $before = $locked->status;
@@ -97,7 +98,7 @@ final class EventLifecycle
             ->pluck('id');
 
         foreach ($ids as $id) {
-            $done = DB::transaction(function () use ($id): ?Event {
+            $done = $this->transactions->run(function () use ($id): ?Event {
                 $locked = Event::query()->withoutGlobalScope('tenant')->whereKey($id)->lockForUpdate()->first();
                 if ($locked === null || $locked->status !== EventStatus::Scheduled || $locked->publish_at?->isFuture()) {
                     return null;

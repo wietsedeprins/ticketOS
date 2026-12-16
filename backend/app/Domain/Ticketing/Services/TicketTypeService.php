@@ -19,6 +19,7 @@ use App\Domain\Ticketing\Models\TicketPriceRule;
 use App\Domain\Ticketing\Models\TicketType;
 use App\Domain\Ticketing\Models\TicketTypeLocalization;
 use App\Exceptions\ApiException;
+use App\Support\Database\RowLockingTransaction;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -38,7 +39,10 @@ final class TicketTypeService
         'sales_ends_at', 'valid_from', 'valid_until', 'status', 'visibility', 'transfer_allowed', 'personalization_required', 'sort_order',
     ];
 
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly RowLockingTransaction $transactions,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data  validated input
@@ -48,7 +52,7 @@ final class TicketTypeService
      */
     public function create(TenantContext $context, Event $event, array $data, ?array $channelKeys, array $zoneIds, array $translations): TicketType
     {
-        return DB::transaction(function () use ($context, $event, $data, $channelKeys, $zoneIds, $translations): TicketType {
+        return $this->transactions->run(function () use ($context, $event, $data, $channelKeys, $zoneIds, $translations): TicketType {
             $lockedEvent = $this->lockEvent($event);
 
             if (TicketType::query()->where('event_id', $lockedEvent->id)->where('code', $data['code'])->exists()) {
@@ -104,7 +108,7 @@ final class TicketTypeService
      */
     public function update(TenantContext $context, TicketType $ticketType, array $data, ?array $channelKeys, ?array $zoneIds, ?array $translations): TicketType
     {
-        return DB::transaction(function () use ($context, $ticketType, $data, $channelKeys, $zoneIds, $translations): TicketType {
+        return $this->transactions->run(function () use ($context, $ticketType, $data, $channelKeys, $zoneIds, $translations): TicketType {
             $event = $this->lockEvent($ticketType->event()->firstOrFail());
             /** @var TicketType $locked */
             $locked = TicketType::query()->whereKey($ticketType->id)->lockForUpdate()->firstOrFail();
