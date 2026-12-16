@@ -70,10 +70,30 @@ end-to-end af via de API.
 ² event-scopable: kan per event worden toegekend (vanaf Sprint 2).
 
 Rollen in Sprint 1 die de API kan afdwingen: organisatie, leden,
-uitnodigingen, rollen, API-keys, audit en export. Permissions voor
-events, tickets, orders, finance, marketing, access en reports bestaan
-al in de catalogus, zodat rollen stabiel blijven. Hun endpoints komen in
-latere sprints.
+uitnodigingen, rollen, API-keys, audit en export.
+
+Vanaf Sprint 2 (ADR-0012) dwingt de API ook deze permissions af:
+
+| Permission | Wat het toelaat |
+| --- | --- |
+| `events.view` | venues, events, zones, ticket types, prijsregels, verkoopkanalen en beschikbaarheid lezen |
+| `events.manage` | die objecten aanmaken en wijzigen, publiceren en de eventstatus wijzigen |
+| `tickets.sell` | reserveren via een kassakanaal (`pos`) en de eigen reservaties zien en vrijgeven |
+| `orders.view` / `orders.manage` | alle reservaties van een event zien / vrijgeven |
+| `marketing.manage` | promoties beheren |
+| `organization.update` | verkoopkanalen aanmaken en wijzigen |
+
+- Wie een event-gebonden permission heeft (²), krijgt via
+  `membership_roles.event_id` alleen toegang tot dat event.
+- Lijsten van events filteren daarop.
+- Een API om zulke rollen toe te kennen volgt later.
+- API-keys gebruiken scopes in plaats van permissions:
+  - `events:read` en `events:write` voor de catalogus;
+  - `orders:create` en `orders:read` voor reservaties, alleen via een
+    `partner_api`-kanaal;
+  - een API-key ziet alleen de eigen reservaties.
+- Permissions voor finance, access en reports bestaan in de catalogus;
+  hun endpoints volgen in latere sprints.
 
 ## 3. Platformrollen
 
@@ -104,8 +124,12 @@ altijd een actieve supportsessie nodig (§4).
 
 | Niveau | Vereiste platformpermission | Effectieve organisatiepermissions |
 |---|---|---|
-| `read_only` | `platform.support.read` | `organization.view`, `members.view`, `roles.view`, `api_credentials.view`, `audit.view` |
-| `read_write` | `platform.support.write` | idem + `organization.update`, `members.invite`, `members.manage`, `members.assign_roles` |
+| `read_only` | `platform.support.read` | `organization.view`, `events.view`, `members.view`, `roles.view`, `api_credentials.view`, `audit.view` |
+| `read_write` | `platform.support.write` | idem + `organization.update`, `members.invite`, `members.manage`, `members.assign_roles`, `events.manage` |
+
+Support kan geen reservaties maken of vrijgeven: een supportsessie telt
+niet als eigen verkoper, en `orders.*`/`tickets.sell` zitten niet in de
+supportset.
 
 In geen enkel niveau: finance, API-keys aanmaken of intrekken, exports,
 `organization.close` of `organization.manage_security`. De lijst staat in

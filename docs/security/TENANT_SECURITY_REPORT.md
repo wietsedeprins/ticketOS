@@ -1,4 +1,4 @@
-# Tenantbeveiligingsrapport — Sprint 1
+# Tenantbeveiligingsrapport — Sprint 1 en 2
 
 - **Datum:** 2026-12-14
 - **Scope:** identity, organisaties, memberships, uitnodigingen, rollen,
@@ -153,3 +153,57 @@ zonder CSRF-header `419`.
 - **WebAuthn/passkeys** buiten scope; MFA is TOTP met recovery codes
   (ADR-0011).
 - **Penetratietest of externe review:** NOT RUN.
+
+## 8. Sprint 2-aanvulling: catalogus, voorraad en reservaties
+
+- **Datum:** 2026-12-16
+- **Scope:** venues, events, access zones, ticket types, prijsregels,
+  verkoopkanalen, promoties, voorraad en reservaties (ADR-0012).
+- **Conclusie:** alle nieuwe resources zijn tenantgebonden en met
+  negatieve tests afgedekt. Er staan geen open release-blockers op
+  tenantisolatie.
+
+### Maatregelen
+
+- Elke nieuwe tabel heeft `organization_id` met een foreign key, en het
+  model gebruikt de global scope `BelongsToOrganization`.
+- De API werkt uitsluitend met `public_id` (ULID). Interne ids komen
+  nooit in responses.
+- Routes staan genest onder `organizations/{organization}`. Geneste
+  objecten gebruiken scoped bindings: een ticket type van een ander
+  event resolvet niet (404).
+- Elke policy controleert eigendom (`owns`) én permission. Bij
+  event-gebonden rollen gebeurt dat per event (`allowsForEvent`).
+- Ids die in een body worden meegegeven (`venue_id`, `event_id`,
+  `ticket_type_ids`, `access_zone_ids`, `sales_channel_ids`) worden
+  opgezocht binnen de tenant. Een id van een andere tenant geeft een
+  veldspecifieke 422 "onbekend", geen 403, zodat het bestaan ervan niet
+  lekt.
+- Idempotency keys zijn uniek per organisatie: dezelfde sleutel bij
+  tenant B raakt nooit de reservatie van tenant A.
+- Een verkoper (lid of API-key) ziet en beheert alleen de eigen
+  reservaties. Supportsessies kunnen niet reserveren.
+- Reservaties bewaren geen persoonsgegevens: alleen actor-type, user-id
+  of credential-id.
+- Een verborgen ticket type zonder geldige toegangscode geeft dezelfde
+  fout als een onbekend type.
+- Presale-codes staan alleen als SHA-256-hash in de database. De API
+  toont alleen `has_access_code`.
+
+### Bewijs (uitgevoerde tests)
+
+- `CatalogTenantIsolationTest`: 4 tests.
+  - Een owner en een API-key van B krijgen 404 op elke resource van A,
+    in elke lees- en schrijfmethode.
+  - Lijsten van B bevatten niets van A.
+  - Ids van A in bodies van B zijn "onbekend".
+- `ReservationApiTest::test_tenant_isolation_for_reservations` en
+  `test_seller_cannot_see_reservations_of_others`.
+- `ParallelReservationTest` (groep `concurrency`): echte parallelle
+  processen. Zie `docs/sprints/SPRINT_2_REPORT.md`.
+
+### Restrisico's
+
+- Er is nog geen API om event-gebonden rollen toe te kennen. De
+  resolutie zelf is getest via de database.
+- Een penetratietest of externe review: NOT RUN.

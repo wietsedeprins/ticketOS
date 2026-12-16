@@ -3,7 +3,57 @@
 Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/);
 versies volgen sprints tot de eerste release.
 
-## [Unreleased] — Sprint 1: Identity, Organizations & Multi-tenancy
+## [Unreleased] — Sprint 2: Events, Ticket Types & Inventory Engine
+
+### Toegevoegd
+- **Venues en events**
+  - Venues en events met UTC-tijden plus IANA-tijdzone, vertalingen
+    (NL/FR/EN) en toegangszones.
+  - Een event-lifecycle als state machine: draft, scheduled, published,
+    sales_paused, sold_out, completed, cancelled.
+  - Gepland publiceren.
+- **Ticketcatalogus**
+  - Alle PRD-categorieën: early bird, regular, late, VIP, backstage,
+    premium, groep, combi, gratis, dag, weekend, seizoen, abonnement,
+    presale en membership.
+  - Verkoopvensters, min/max per order, prijsregels met prioriteit en
+    verborgen presale-types met een gehashte toegangscode.
+- **Verkoopkanalen**
+  - Elke organisatie krijgt standaardkanalen: marketplace,
+    organizer_store, partner_api en box_office.
+  - Promoties (percentage of vast bedrag) met een atomaire
+    gebruikslimiet.
+- **Centrale voorraad- en reservatie-engine** (ADR-0012)
+  - Eén voorraad per ticket type voor alle kanalen.
+  - Oververkoop wordt door de database geweigerd met de CHECK
+    `reserved + sold <= total`.
+  - Een vaste lockvolgorde en conditionele updates.
+  - Idempotency via de header `Idempotency-Key`.
+  - Server-side prijzen; clientbedragen worden genegeerd.
+  - Expiry via de scheduler, precies één keer.
+- **API:** 31 nieuwe operaties onder `/organizations/{org}/…` (OpenAPI
+  bijgewerkt) en een rate limit op reservaties.
+- **Organisatorportaal:** een tabblad Events, een eventpagina met
+  lifecycle-knoppen en voorraadtellers, en formulieren voor events en
+  ticket types.
+- **Tests**
+  - Echte parallelle concurrencytests (groep `concurrency`, 50–100
+    processen).
+  - Een HTTP-burstscript.
+  - Tenantisolatietests voor alle nieuwe resources.
+- **Demo-data:** synthetische demo-catalogus (`DemoCatalogSeeder`).
+
+### Gewijzigd
+- Transacties met row locks draaien op READ COMMITTED met retry
+  (`RowLockingTransaction`). Zo voorkomen we MariaDB-fout 1020 onder
+  `innodb_snapshot_isolation`.
+- CI gebruikt MariaDB 13.1 en Redis 8.12, gelijk aan de lokale stack.
+- Supportsessies krijgen `events.view` (read_only) en `events.manage`
+  (read_write).
+- `SPRINT_0_LOCAL_TESTING.md` is bijgewerkt: 14 migraties, MariaDB 13.1,
+  275+ tests en aanmeldpagina's in de portalen.
+
+## [Sprint 1] — Identity, Organizations & Multi-tenancy
 
 ### Toegevoegd
 - Registratie, login en logout (Sanctum SPA-sessie met CSRF),

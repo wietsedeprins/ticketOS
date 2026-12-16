@@ -76,7 +76,9 @@ Verwacht: `1`.
 docker compose exec app php artisan migrate
 ```
 
-Verwacht: 4 migraties `DONE` (`users`, `cache`, `jobs`, `audit_logs`).
+Verwacht: 14 migraties `DONE` met de huidige branch. Dat zijn de 4 van
+Sprint 0 (`users`, `cache`, `jobs`, `audit_logs`), 7 van Sprint 1
+(`2026_12_14_*`) en 3 van Sprint 2 (`2026_12_16_*`).
 
 Rollback en opnieuw (bewijst dat `down()` werkt):
 
@@ -140,7 +142,9 @@ docker compose logs --no-log-prefix nginx | grep mijn-test-0001
 docker compose exec mariadb mariadb -uticketos -pticketos-local-only -e "SELECT VERSION(); SHOW DATABASES;"
 ```
 
-Verwacht: `11.4.x-MariaDB`, databases `ticketos` en `ticketos_testing`.
+Verwacht: `13.1.x-MariaDB`, databases `ticketos` en `ticketos_testing`.
+Sprint 0 gebruikte 11.4; een bestaand volume upgradet zichzelf
+automatisch (`MARIADB_AUTO_UPGRADE=1`).
 
 ```bash
 docker compose exec redis redis-cli ping
@@ -180,7 +184,8 @@ Verwacht: `ERROR 1644 (45000): audit_logs is append-only: UPDATE is not allowed`
 
 ## 10. Geautomatiseerde tests
 
-Backend (58 tests, MariaDB `ticketos_testing` + Redis):
+Backend (met de huidige branch 275+ tests; Sprint 0 alleen had er 58;
+MariaDB `ticketos_testing` + Redis):
 
 ```bash
 docker compose exec app php artisan test
@@ -205,8 +210,11 @@ cd apps/mobile && flutter pub get && flutter analyze && flutter test
 ## 11. Frontends in de browser
 
 - http://localhost:5173 (storefront), http://localhost:5174 (organisator), http://localhost:5175 (platform)
-- Verwacht: titel van de app, kaart "Systeemstatus" met "API is operationeel"
-  en "API-versie v1"; taalkeuze NL/FR/EN werkt.
+- Verwacht op de **storefront**: titel van de app, kaart "Systeemstatus"
+  met "API is operationeel" en "API-versie v1"; taalkeuze NL/FR/EN werkt.
+- Sinds Sprint 1 tonen het **organisatorportaal** en de
+  **platformconsole** een aanmeldpagina in plaats van de statuskaart.
+  Accounts: zie `SPRINT_1_LOCAL_TESTING.md` §5.
 - Stop de API (`docker compose stop nginx`), herlaad: foutmelding
   "De API is momenteel niet bereikbaar" met knop "Opnieuw proberen".
   Herstel met `docker compose start nginx`.
@@ -232,5 +240,6 @@ docker compose down -v
 
 ## Testaccounts
 
-Geen: Sprint 0 bevat nog geen login. Lokale servicecredentials staan in
+Sprint 0 bevatte nog geen login. Vanaf Sprint 1: zie
+`SPRINT_1_LOCAL_TESTING.md` §5. Lokale servicecredentials staan in
 `docs/LOCAL_DEVELOPMENT.md` §5 en zijn uitsluitend lokaal geldig.
