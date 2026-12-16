@@ -11,10 +11,17 @@ use App\Domain\Events\Models\Venue;
 use App\Domain\Identity\EmailAddress;
 use App\Domain\Inventory\Models\Reservation;
 use App\Domain\Marketing\Models\Promotion;
+use App\Domain\Orders\Models\Order;
 use App\Domain\Organizations\Models\DataExport;
 use App\Domain\Organizations\Models\Invitation;
 use App\Domain\Organizations\Models\Membership;
 use App\Domain\Organizations\Models\Organization;
+use App\Domain\Payments\Models\PaymentAccount;
+use App\Domain\Payments\Models\Refund;
+use App\Domain\Storefront\Models\OrganizationBranding;
+use App\Domain\Storefront\Models\OrganizationDomain;
+use App\Domain\Storefront\Services\DnsTxtResolver;
+use App\Domain\Storefront\Services\SystemDnsTxtResolver;
 use App\Domain\Tenancy\TenantContext;
 use App\Domain\Ticketing\Models\SalesChannel;
 use App\Http\Middleware\AuthenticateUserOrApiKey;
@@ -27,8 +34,13 @@ use App\Policies\DataExportPolicy;
 use App\Policies\EventPolicy;
 use App\Policies\InvitationPolicy;
 use App\Policies\MembershipPolicy;
+use App\Policies\OrderPolicy;
+use App\Policies\OrganizationBrandingPolicy;
+use App\Policies\OrganizationDomainPolicy;
 use App\Policies\OrganizationPolicy;
+use App\Policies\PaymentAccountPolicy;
 use App\Policies\PromotionPolicy;
+use App\Policies\RefundPolicy;
 use App\Policies\ReservationPolicy;
 use App\Policies\RolePolicy;
 use App\Policies\SalesChannelPolicy;
@@ -51,6 +63,8 @@ final class AppServiceProvider extends ServiceProvider
     {
         // One tenant context per request (and per queued job), never shared.
         $this->app->scoped(TenantContext::class);
+
+        $this->app->bind(DnsTxtResolver::class, SystemDnsTxtResolver::class);
 
         $this->app->bind(ReadinessProbe::class, function (Application $app): ReadinessProbe {
             /** @var array<string, bool> $enabled */
@@ -107,6 +121,11 @@ final class AppServiceProvider extends ServiceProvider
         Gate::policy(SalesChannel::class, SalesChannelPolicy::class);
         Gate::policy(Promotion::class, PromotionPolicy::class);
         Gate::policy(Reservation::class, ReservationPolicy::class);
+        Gate::policy(Order::class, OrderPolicy::class);
+        Gate::policy(Refund::class, RefundPolicy::class);
+        Gate::policy(PaymentAccount::class, PaymentAccountPolicy::class);
+        Gate::policy(OrganizationDomain::class, OrganizationDomainPolicy::class);
+        Gate::policy(OrganizationBranding::class, OrganizationBrandingPolicy::class);
 
         // Roles are not tenant-scoped by a global scope (templates have no
         // organization), so {role} is bound explicitly: only templates and
@@ -162,6 +181,20 @@ final class AppServiceProvider extends ServiceProvider
         RateLimiter::for('auth-mail', static fn (Request $request): Limit => Limit::perMinute(
             (int) config('ticketos.rate_limits.auth_mail_per_minute', 6),
         )->by('auth-mail:'.$request->ip()));
+
+        // Public storefront: anonymous buyers, per IP.
+        RateLimiter::for('storefront-checkout', static fn (Request $request): Limit => Limit::perMinute(
+            (int) config('ticketos.rate_limits.storefront_checkout_per_minute', 20),
+        )->by('sf-checkout:'.$request->ip()));
+
+        RateLimiter::for('storefront', static fn (Request $request): Limit => Limit::perMinute(
+            (int) config('ticketos.rate_limits.storefront_order_per_minute', 120),
+        )->by('sf:'.$request->ip()));
+
+        // PSP webhooks come from few provider IPs: a generous per-IP budget.
+        RateLimiter::for('webhooks', static fn (Request $request): Limit => Limit::perMinute(
+            (int) config('ticketos.rate_limits.webhooks_per_minute', 600),
+        )->by('webhooks:'.$request->ip()));
 
         RateLimiter::for('health', static fn (Request $request): Limit => Limit::perMinute(
             (int) config('ticketos.rate_limits.health_per_minute', 300),
