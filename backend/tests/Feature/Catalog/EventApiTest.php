@@ -68,6 +68,23 @@ final class EventApiTest extends TestCase
         $this->postJson($this->orgUrl($this->org, 'events'), $this->eventInput())->assertCreated()->assertJsonPath('data.attributes.slug', 'synthetic-summer-fest-2');
     }
 
+    public function test_times_without_offset_are_local_to_the_event_timezone(): void
+    {
+        $this->actingAsUser($this->owner);
+        $id = $this->postJson($this->orgUrl($this->org, 'events'), [
+            'name' => 'Local time', 'starts_at' => '2027-07-10T18:00', 'ends_at' => '2027-07-10T23:30', 'timezone' => 'Europe/Brussels',
+        ])->assertCreated()->assertJsonPath('data.attributes.starts_at', '2027-07-10T16:00:00+00:00')->json('data.id');
+
+        // Ticket type windows follow the event's zone (winter time: UTC+1).
+        $this->postJson($this->orgUrl($this->org, 'events/'.$id.'/ticket-types'), [
+            'code' => 'GA', 'name' => 'GA', 'category' => 'regular', 'price_minor' => 1000, 'capacity' => 10, 'sales_starts_at' => '2027-01-15T10:00',
+        ])->assertCreated()->assertJsonPath('data.attributes.sales_starts_at', '2027-01-15T09:00:00+00:00');
+
+        // An explicit offset always wins.
+        $this->patchJson($this->orgUrl($this->org, 'events/'.$id), ['starts_at' => '2027-07-10T18:00:00Z'])
+            ->assertOk()->assertJsonPath('data.attributes.starts_at', '2027-07-10T18:00:00+00:00');
+    }
+
     public function test_event_validation(): void
     {
         $this->actingAsUser($this->owner);

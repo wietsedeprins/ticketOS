@@ -2916,7 +2916,7 @@ paths:
       - Catalog
       operationId: createEvent
       summary: Create an event (status draft)
-      description: 'Times are ISO 8601 and stored in UTC; `timezone` (IANA) is the local zone for display. Defaults: timezone of the venue, else the organization; currency from configuration.
+      description: 'Times are ISO 8601 and stored in UTC; a value without offset is local time in the event timezone (`timezone`, IANA). This also applies to ticket type and price rule windows. Defaults: timezone of the venue, else the organization; currency from configuration.
 
 
         Permission: `events.manage (organization-wide)`. API scope: `events:write`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Catalog;
 
+use App\Domain\Events\Models\Event;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 
@@ -11,6 +12,8 @@ use Illuminate\Support\Carbon;
  * Base for catalog/inventory requests. DATETIME columns hold UTC: a client
  * value with an offset ("2027-06-01T20:00:00+02:00") is converted to UTC
  * here, before it reaches a model, instead of being stored as local time.
+ * A value without offset ("2027-06-01T20:00") is local time in
+ * inputTimezone(): the event's IANA zone for event-bound resources.
  */
 abstract class CatalogRequest extends FormRequest
 {
@@ -19,6 +22,14 @@ abstract class CatalogRequest extends FormRequest
 
     /** @var list<string> keys handled separately by the controller */
     protected const EXCLUDED = [];
+
+    /** Zone for date-times sent without an offset. */
+    protected function inputTimezone(): string
+    {
+        $event = $this->route('event');
+
+        return $event instanceof Event ? $event->timezone : 'UTC';
+    }
 
     protected function isCreate(): bool
     {
@@ -40,7 +51,7 @@ abstract class CatalogRequest extends FormRequest
 
         foreach (static::DATES as $key) {
             if (array_key_exists($key, $data) && $data[$key] !== null) {
-                $data[$key] = Carbon::parse((string) $data[$key])->utc();
+                $data[$key] = Carbon::parse((string) $data[$key], $this->inputTimezone())->utc();
             }
         }
 

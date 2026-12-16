@@ -6,6 +6,8 @@ namespace App\Http\Requests\Catalog;
 
 use App\Domain\Events\Enums\EventVisibility;
 use App\Domain\Events\Models\Event;
+use App\Domain\Events\Models\Venue;
+use App\Domain\Tenancy\TenantContext;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
@@ -19,6 +21,26 @@ final class EventRequest extends CatalogRequest
     protected const DATES = ['starts_at', 'ends_at', 'doors_open_at', 'sales_starts_at', 'sales_ends_at'];
 
     protected const EXCLUDED = ['venue_id', 'translations'];
+
+    /**
+     * The event's own (new) timezone, else its stored one, else the venue's
+     * or organization's default as EventService would pick it.
+     */
+    protected function inputTimezone(): string
+    {
+        $timezone = $this->validated('timezone');
+        if (is_string($timezone) && $timezone !== '') {
+            return $timezone;
+        }
+        $event = $this->route('event');
+        if ($event instanceof Event) {
+            return $event->timezone;
+        }
+        $venueId = $this->validated('venue_id');
+        $venueZone = is_string($venueId) ? Venue::query()->where('public_id', $venueId)->value('timezone') : null;
+
+        return is_string($venueZone) ? $venueZone : (string) (app(TenantContext::class)->organization()->getAttribute('timezone') ?? 'UTC');
+    }
 
     public function authorize(): bool
     {
