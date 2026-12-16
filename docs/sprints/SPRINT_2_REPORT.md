@@ -410,6 +410,7 @@ Presale-code in de demo: `DEMO-PRESALE`. Promotiecode: `DEMO10`.
 | De sleutels van `AvailabilityService` weken af van OpenAPI | Hernoemd naar `total/reserved/sold/available` |
 | `datetime-local` uit de UI werd als UTC gelezen | Tijden zonder offset worden gelezen in de tijdzone van het event, met een test |
 | UI: de kolommen "Beschikbaar" en "Status" plakten aan elkaar | Opvulling toegevoegd (gevonden in de browsercheck) |
+| CI-stap `composer audit` faalde op de PR: 25 Symfony-advisories, gepubliceerd op 2026-12-16 | Gerichte patch-update van `symfony/{error-handler,http-foundation,http-kernel,mailer,mime,routing}` van 7.4.26 naar 7.4.27; geen andere dependencywijzigingen. Na de update is de audit schoon en slagen alle 276 tests en de concurrencygroep opnieuw |
 
 ## 9. Git, push en PR
 

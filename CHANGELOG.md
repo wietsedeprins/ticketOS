@@ -53,6 +53,11 @@ versies volgen sprints tot de eerste release.
 - `SPRINT_0_LOCAL_TESTING.md` is bijgewerkt: 14 migraties, MariaDB 13.1,
   275+ tests en aanmeldpagina's in de portalen.
 
+### Beveiliging
+- Symfony-componenten `error-handler`, `http-foundation`, `http-kernel`,
+  `mailer`, `mime` en `routing` zijn bijgewerkt van 7.4.26 naar 7.4.27.
+  Dat lost 25 advisories op uit `composer audit` (2026-12-16).
+
 ## [Sprint 1] — Identity, Organizations & Multi-tenancy
 
 ### Toegevoegd
