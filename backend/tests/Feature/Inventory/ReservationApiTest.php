@@ -6,9 +6,11 @@ namespace Tests\Feature\Inventory;
 
 use App\Domain\Events\Models\Event;
 use App\Domain\Inventory\Models\Reservation;
+use App\Domain\Inventory\Services\ReservationService;
 use App\Domain\Organizations\Models\Organization;
 use App\Domain\Ticketing\Models\TicketType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\Concerns\BuildsCatalog;
 use Tests\Concerns\BuildsTenants;
@@ -58,7 +60,7 @@ final class ReservationApiTest extends TestCase
             ->assertJsonPath('data.attributes.items.0.quantity', 3);
 
         $this->assertSame(['total' => 10, 'reserved' => 3, 'sold' => 0], $this->stock($this->ticketType));
-        $expires = \Illuminate\Support\Carbon::parse($response->json('data.attributes.expires_at'));
+        $expires = Carbon::parse($response->json('data.attributes.expires_at'));
         $this->assertEqualsWithDelta(now()->addMinutes(15)->timestamp, $expires->timestamp, 5);
     }
 
@@ -146,7 +148,7 @@ final class ReservationApiTest extends TestCase
     {
         $id = $this->postJson($this->orgUrl($this->org, 'reservations'), $this->reservationPayload($this->event, [$this->ticketType->public_id => 2]), $this->headers())
             ->assertCreated()->json('data.id');
-        app(\App\Domain\Inventory\Services\ReservationService::class)
+        app(ReservationService::class)
             ->convert(Reservation::query()->withoutGlobalScope('tenant')->where('public_id', $id)->firstOrFail());
         $this->assertSame(['total' => 10, 'reserved' => 0, 'sold' => 2], $this->stock($this->ticketType));
 

@@ -17,6 +17,7 @@ use App\Domain\Ticketing\Enums\TicketTypeStatus;
 use App\Domain\Ticketing\Models\TicketType;
 use App\Domain\Ticketing\Services\TicketTypeService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Synthetic events and ticket types, built through the real domain
@@ -107,7 +108,7 @@ trait BuildsCatalog
      */
     protected function stock(TicketType $ticketType): array
     {
-        $row = \Illuminate\Support\Facades\DB::table('inventory')->where('ticket_type_id', $ticketType->id)->first();
+        $row = DB::table('inventory')->where('ticket_type_id', $ticketType->id)->first();
 
         return ['total' => (int) $row->total_quantity, 'reserved' => (int) $row->reserved_quantity, 'sold' => (int) $row->sold_quantity];
     }

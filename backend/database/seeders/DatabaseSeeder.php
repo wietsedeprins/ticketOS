@@ -38,7 +38,9 @@ final class DatabaseSeeder extends Seeder
         $this->call(AccessCatalogSeeder::class);
 
         if (User::query()->where('email', 'owner.a@example.test')->exists()) {
-            $this->command?->info('Demo data already present; skipping.');
+            $this->command?->info('Demo tenants already present; skipping.');
+            // Catalog data (Sprint 2) is added to existing demo tenants too.
+            $this->call(DemoCatalogSeeder::class);
 
             return;
         }
@@ -64,6 +66,8 @@ final class DatabaseSeeder extends Seeder
         $support->platformRoles()->attach(Role::query()->platform()->where('key', 'support_agent')->value('id'));
 
         $this->command?->info('Seeded demo organizations A and B and platform accounts (password: '.self::DEMO_PASSWORD.').');
+
+        $this->call(DemoCatalogSeeder::class);
     }
 
     private function user(string $name, string $email, bool $mfa = false): User
