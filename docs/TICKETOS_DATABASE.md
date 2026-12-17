@@ -165,6 +165,80 @@ een deel van §6 en §7. De afwijkingen en aanvullingen:
 -   `idempotency_records` is uitgesteld. Reservaties gebruiken de unieke
     sleutel op de rij plus `request_hash` (ADR-0012 §7).
 
+### Sprint 3-aanvullingen (ADR-0013, Proposed)
+
+De migraties `2026_12_17_000100` t/m `000400` implementeren delen van
+§3, §6, §7, §8 en §10. Bedragen zijn integer minor units; tijdstippen
+UTC. Tenantgebonden tabellen hebben `organization_id` (FK) en een
+`public_id` (ULID).
+
+-   **`customers`**: per organisator (`organization_id`, `email`,
+    `email_normalized`, `first_name`, `last_name`, `locale`). Uniek
+    `(organization_id, email_normalized)`. Geen globaal klantprofiel.
+-   **`customer_consents`**: `purpose`, `status`, `source`,
+    `policy_version`, `captured_at`, `withdrawn_at`, `evidence_json`
+    (geen IP-adres). Marketing-opt-in alleen voor de organisator.
+-   **`organization_branding`**: één rij per organisatie
+    (`display_name`, `tagline`, `primary_color`, `accent_color`
+    `#rrggbb`, `support_email`). Geen vrije HTML/CSS.
+-   **`organization_domains`**: `domain` (globaal uniek),
+    `verification_token`, `status` (`pending`/`verified`/`failed`),
+    `verified_at`, `last_checked_at`, `last_check_result`.
+-   **`orders`**: `event_id`, `customer_id`, `sales_channel_id`,
+    `reservation_id` (uniek), `promotion_id`, `accepted_payment_id`,
+    `order_number` (uniek per organisatie), `status`, `currency`,
+    `subtotal/discount/service_fee/tax/total/refunded_minor`, `is_free`,
+    `locale`, `access_token_hash` (uniek; SHA-256, nooit plaintext),
+    `idempotency_key` (uniek per organisatie) + `request_hash`,
+    `buyer_snapshot_json`, `expires_at`, `paid_at`, `expired_at`,
+    `cancelled_at`, `refunded_at`.
+-   **`order_items`** (snapshot per regel): `description_snapshot`,
+    `category_snapshot`, `quantity`, `admits`, `unit_price_minor`,
+    `discount_minor`, `service_fee_unit_minor`, `service_fee_minor`,
+    `tax_rate_bp`, `service_fee_tax_rate_bp`, `tax_minor`,
+    `line_total_minor`. Uniek `(order_id, ticket_type_id)`.
+-   **`order_status_history`**: elke statusovergang met `reason` en
+    actor. Append-only.
+-   **`payment_accounts`**: `organization_id` NULL = platformaccount
+    (route A), anders account van de organisator (route B);
+    `provider`, `settlement_model`, `mode` (`test`/`live`),
+    `provider_account_ref`, `webhook_secret` (versleuteld, nooit in
+    responses), `status`.
+-   **`payments`**: `order_id`, `payment_account_id`, `provider`,
+    `settlement_model`, `attempt` (uniek per order),
+    `provider_payment_ref` (uniek per account), `status`,
+    `amount_minor`, `refunded_minor` (gereserveerd met conditionele
+    UPDATE), `currency`, `checkout_url`, `failure_code`, `paid_at`,
+    `failed_at`, `last_synced_at`.
+-   **`payment_webhook_events`**: `provider`, `provider_event_id`
+    (uniek per provider; NULL bij ongeldige signature),
+    `claimed_event_id`, `payment_account_id`, `resource_ref`,
+    `signature_valid`, `payload_json`, `processing_status`
+    (`received`/`processed`/`ignored`/`failed`/`rejected`), `attempts`,
+    `error_code`, `received_at`, `processed_at`.
+-   **`refunds`**: `order_id`, `payment_id`, `kind`
+    (`order`/`unallocated`), `amount_minor`, `currency`, `reason`,
+    `status`, `provider_refund_ref`, `idempotency_key` (uniek per
+    organisatie) + `request_hash`, actor, `failure_code`,
+    `completed_at`, `failed_at`. Koppeltabel **`refund_tickets`**.
+-   **`tickets`**: `event_id`, `order_id`, `order_item_id`,
+    `sequence` (uniek `(order_item_id, sequence)`: geen dubbele
+    uitgifte), `ticket_number` (uniek per event), `status`
+    (`active`/`refunded`/`revoked`), `admits`, `current_token_version`,
+    `valid_from`/`valid_until`, `issued_at`, `refunded_at`,
+    `revoked_at`. Geen persoonsgegevens in de ticketrij behalve de
+    koppeling naar `customer_id`.
+-   **`ticket_tokens`**: alleen `token_hash` (SHA-256, uniek) per
+    `(ticket_id, version)`, met `revoked_at`. Nooit plaintext.
+-   **`ticket_status_history`**: append-only.
+-   **`sandbox_psp_payments`**, **`sandbox_psp_refunds`**: interne staat
+    van de ingebouwde test-PSP. Geen tenant- of persoonsgegevens; in
+    productie ongebruikt.
+-   Uitgesteld: `ledger_*`, `invoices`, `payouts`, `commissions`
+    (Sprint 5); `ticket_transfers`, `ticket_personalizations` (Sprint 4);
+    `customer_addresses`, `promotion_redemptions` (de promotieteller op
+    de reservatie volstaat voorlopig).
+
 ## 3. Organisatieconfiguratie en branding
 
 ### `organization_domains`

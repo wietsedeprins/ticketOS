@@ -1,4 +1,4 @@
-# Tenantbeveiligingsrapport — Sprint 1 en 2
+# Tenantbeveiligingsrapport — Sprint 1, 2 en 3
 
 - **Datum:** 2026-12-14
 - **Scope:** identity, organisaties, memberships, uitnodigingen, rollen,
@@ -206,4 +206,71 @@ zonder CSRF-header `419`.
 
 - Er is nog geen API om event-gebonden rollen toe te kennen. De
   resolutie zelf is getest via de database.
+- Een penetratietest of externe review: NOT RUN.
+
+## 9. Sprint 3-aanvulling: storefront, orders, betalingen en tickets
+
+- **Datum:** 2026-12-17
+- **Scope:** publieke storefront, checkout, klanten, consent, orders,
+  betalingen, betaalaccounts, webhooks, refunds, tickets, QR-tokens,
+  branding en eigen domeinen (ADR-0013).
+- **Conclusie:** alle nieuwe tenantgebonden resources zijn met
+  negatieve tests afgedekt. Er staan geen open release-blockers op
+  tenantisolatie.
+
+### Maatregelen
+
+- **Storefront zonder tenantcontext.** De organisatie komt uit de slug
+  of een geverifieerd domein, nooit uit een `organization_id` van de
+  client. Event- en ticket-type-ids worden alleen binnen die
+  organisatie opgezocht; een id van een andere organisatie geeft 404.
+- **Koper-toegang.** Een order is alleen leesbaar met het eigen
+  `X-Order-Token` (HMAC, hash in de database). Een fout of ontbrekend
+  token geeft 404, ook voor een bestaande order. De pdf vereist een
+  geldige signed URL.
+- **Organisatorroutes** staan genest onder `organizations/{organization}`
+  met policies (`owns` + permission). Orders, refunds en domeinen van
+  een andere tenant geven 404.
+- **Jobs en webhooks** hebben geen tenantcontext. Ze laden objecten
+  expliciet via de betaling of order, zonder global scope, en schrijven
+  alleen naar die order. Logs bevatten `organization_id` en public ids,
+  geen e-mailadressen of tokens.
+- **Betaalaccounts.** Een organisatie kan alleen het platformaccount of
+  een eigen account gebruiken. Een account van een andere organisatie
+  is onbereikbaar, ook via instellingen. Webhooksecrets zijn
+  versleuteld en verschijnen nooit in een response.
+- **Webhooks** worden per account geverifieerd. Een vervalst event kan
+  het echte niet blokkeren (geen `provider_event_id` bij een ongeldige
+  signature).
+- **Klanten** zijn per organisator: hetzelfde e-mailadres bij een
+  andere organisator is een andere klant. Marketing-opt-in geldt alleen
+  voor die organisator.
+- **Eigen domeinen** zijn globaal uniek; `domain_taken` verraadt niet
+  bij wie. Alleen geverifieerde domeinen van actieve organisaties
+  resolven.
+- **QR-tokens** bevatten geen persoonsgegevens en staan alleen als hash
+  in de database.
+- **Idempotency keys** voor orders en refunds zijn uniek per organisatie.
+
+### Bewijs (uitgevoerde tests)
+
+- `CommerceTenantIsolationTest` (15 tests): ids van B in URL's van A
+  (orders, refunds, domeinen, branding) geven 404; lijsten bevatten
+  alleen eigen data; een API-key van A leest geen orders van B; een
+  betaalroute kan geen account van een andere tenant kiezen; een order
+  zonder eigen token is onzichtbaar; de pdf vraagt een geldige
+  signature; domeinen zijn uniek zonder eigenaar te lekken;
+  betaalaccounts tonen nooit secrets.
+- `RefundAndCancelTest::test_permissions_for_refund_and_cancel` en
+  `test_api_key_can_read_but_not_refund`.
+- `ParallelPaymentTest` (groep `concurrency`): echte parallelle
+  processen, geen dubbele uitgifte of over-refund.
+
+### Restrisico's
+
+- Rate limiting op de storefront is per IP. Gedistribueerd misbruik
+  vraagt bijkomende bescherming (WAF/bot-detectie) bij livegang.
+- De order-access-token-link in de mail is een bearer-link: wie de mail
+  heeft, ziet de order. Dat is de gangbare praktijk; tokenrotatie bij
+  transfer volgt in Sprint 4.
 - Een penetratietest of externe review: NOT RUN.

@@ -147,6 +147,42 @@ weigeren API-keys (default deny). Het volledige contract staat in
 Publieke endpoints geven alleen gepubliceerde, publieke informatie
 terug. Geen interne voorraad- of klantgegevens lekken.
 
+### Sprint 3-implementatie (ADR-0013, Proposed)
+
+Het OpenAPI-contract (`backend/openapi/v1.yaml`) is leidend. Verschillen
+met de oorspronkelijke schets hierboven:
+
+-   **Storefront (publiek, geen login):**
+    `GET /storefront/events`, `GET /storefront/organizations/{slug}`,
+    `GET /storefront/organizations/{slug}/events/{eventSlug}?channel=…`,
+    `POST /storefront/checkout` (reservatie + order + betaling in één
+    idempotente call, `Idempotency-Key` UUID verplicht),
+    `GET /storefront/orders/{order}` en
+    `POST /storefront/orders/{order}/payments` (header
+    `X-Order-Token`), `GET /storefront/orders/{order}/tickets.pdf`
+    (signed URL), `GET /storefront/domains/resolve`,
+    `GET /storefront/domains/tls-allowed`.
+-   **Organisator** (onder `/organizations/{organization}`): `orders`,
+    `orders/{order}`, `orders/{order}/refunds` (`Idempotency-Key`),
+    `orders/{order}/cancel`, `orders/{order}/resend-confirmation`,
+    `refunds/{refund}/retry`, `branding`, `domains`,
+    `domains/{domain}/verify`, `commerce-settings`,
+    `payment-accounts/sandbox`.
+-   **Webhooks:** `POST /webhooks/payments/{provider}`.
+-   Er is geen apart `POST /orders/{id}/payments` voor organisatoren en
+    geen `GET /payments/{id}`: betalingen staan in de orderdetail.
+    API-keys hebben alleen `orders:read`.
+-   Foutcodes: `idempotency_key_conflict`, `order_not_payable`,
+    `payment_attempts_exceeded`, `payment_method_unavailable`,
+    `payment_provider_unavailable` (502), `order_not_refundable`,
+    `refund_exceeds_balance`, `ticket_not_refundable`,
+    `refund_not_retryable`, `order_not_cancellable`, `order_not_paid`,
+    `free_orders_disabled`, `currency_not_supported`,
+    `webhook_signature_invalid` (401), `payload_too_large` (413),
+    `domain_taken`, `domain_reserved`, `sandbox_disabled`,
+    `order_not_found`.
+-   Volledige lifecycle: `docs/PAYMENT_LIFECYCLE.md`.
+
 ### Orders en reservations
 
 -   `POST /reservations`

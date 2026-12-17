@@ -3,6 +3,70 @@
 Formaat gebaseerd op [Keep a Changelog](https://keepachangelog.com/nl/1.1.0/);
 versies volgen sprints tot de eerste release.
 
+## [Unreleased] — Sprint 3: Storefront, Checkout & Payments
+
+### Toegevoegd
+- **Storefront** (publiek, NL/FR/EN)
+  - Marketplace, organisatorwebshop met branding (gevalideerde kleuren
+    als CSS-variabelen), eventpagina met ticketselectie, checkout en
+    orderpagina die de serverstatus pollt.
+  - Eigen domeinen met DNS-TXT-verificatie en een `tls-allowed`-check
+    voor on-demand TLS (`docs/DNS_TLS.md`).
+- **Checkout en orders** (ADR-0013)
+  - Eén idempotente call: reservatie, order met snapshots van prijs,
+    korting, servicekost, btw en valuta, en betaling.
+  - Btw- en kostentarieven per organisatie configureerbaar, nooit
+    hardgecodeerd.
+  - Expliciet toegestane gratis orders zonder betaling.
+  - Per-organisator klanten en marketing-opt-in met vastgelegde consent.
+- **Betalingen**
+  - PSP-abstractie (`PaymentProvider`) met een ingebouwde sandbox-PSP:
+    hosted checkout, ondertekende webhooks via de queue, asynchrone
+    refunds, expiry. Geen echte geldstromen; live-modus geblokkeerd.
+  - Betaalroutes per organisatie: TicketOS-platformaccount (A) of eigen
+    account (B).
+  - Webhooks met signature-validatie, uniek per provider-event-ID,
+    retries, out-of-order-veilige statusspiegel en server-side
+    statusfetch. Sync-job als vangnet.
+  - Late en dubbele betalingen: opnieuw claimen of automatische
+    unallocated refund.
+- **Tickets:** uitgifte alleen na bevestigde betaling of gratis order,
+  unieke ticketnummers, QR-tokens als HMAC (alleen hash bewaard),
+  pdf-download via signed URL en bevestigingsmail met pdf.
+- **Refunds en annulering:** volledig, per ticket of deelbedrag
+  (`finance.manage`, `Idempotency-Key`), retry van mislukte refunds,
+  annulering met volledige refund. Over-refund onmogelijk door een
+  conditionele update.
+- **Organisatorportaal:** tabblad Bestellingen met detail, refunds,
+  annulering en mail opnieuw sturen.
+- **API:** 25 nieuwe operaties (storefront, webhooks, orders, refunds,
+  branding, domeinen, commerce-instellingen, betaalaccounts) in
+  OpenAPI.
+- **Commands:** `ticketos:orders-expire`, `ticketos:payments-sync`,
+  `ticketos:domains-verify`, `ticketos:sandbox-psp`,
+  `ticketos:payments-sandbox-setup`.
+- **Demo:** `DemoCommerceSeeder` (platformaccount, org A op route A met
+  branding en demotarieven, org B op route B).
+- **Tests:** levenscyclus (success, failure, pending, timeout, expiry,
+  retry), webhooks (dubbel, ongeldige signature, out-of-order,
+  verwerkingsfout), prijs- en kortingsmanipulatie, volledige en
+  gedeeltelijke sandboxrefunds, tenantisolatie, en echte parallelle
+  processen voor dubbele webhooks en refunds.
+- **Docs:** ADR-0013 (Proposed), `PAYMENT_LIFECYCLE.md`,
+  `PSP_LEGAL_DEPENDENCIES.md`, `DNS_TLS.md`, Sprint 3-rapport en
+  testplan.
+
+### Gewijzigd
+- Foutcode bij hergebruik van een idempotency key in orders en refunds
+  is `idempotency_key_conflict`, zoals bij reservaties.
+- `.env.example`: storefront-, sandbox-PSP-, webhook- en
+  commerce-variabelen.
+
+### Niet in deze sprint
+- Ledger, commissies, facturen, payouts en reconciliatie (Sprint 5).
+- Ticket transfer, wallets en personalisatie (Sprint 4).
+- Een concrete PSP-adapter (wacht op contractmodel en sandboxtoegang).
+
 ## [Unreleased] — Sprint 2: Events, Ticket Types & Inventory Engine
 
 ### Toegevoegd

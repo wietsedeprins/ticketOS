@@ -20,3 +20,4 @@ stilzwijgend gemaakt, maar via een ADR.
 | [0010](0010-tests-on-mariadb.md) | Backendtests draaien op MariaDB | Accepted |
 | [0011](0011-identity-rbac-and-support-mode.md) | Uitwerking identity, RBAC, API-keys en supportmodus (Sprint 1) | Proposed — wacht op goedkeuring |
 | [0012](0012-catalog-and-inventory-engine.md) | Eventcatalogus en centrale voorraad-/reservatie-engine (Sprint 2) | Accepted (2026-12-16) |
+| [0013](0013-storefront-checkout-and-payments.md) | Storefront, checkout, betalingen en ticketuitgifte (Sprint 3) | Proposed — wacht op goedkeuring |

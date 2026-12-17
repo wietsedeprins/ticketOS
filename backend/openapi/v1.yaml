@@ -4669,13 +4669,13 @@ paths:
       description: 'One call: reserves stock through the shared reservation engine, writes the order with snapshots of price, discount, service fee, tax and currency (all computed server-side; price fields
         in the request are ignored), then creates the payment at the PSP outside the database transaction. Returns the order (with the provider checkout URL in `payment.checkout_url`) and the `access_token`
         for the buyer''s order page. A free order (total 0, free orders enabled) is confirmed and issued immediately without a payment. A browser redirect back from the PSP is never proof of payment: tickets
-        are issued only after the provider confirms (webhook or server-side status fetch). If the PSP is unreachable the order stays `pending_payment` and `payment_error` is set; the buyer can retry via `POST
-        /storefront/orders/{order}/payments`.
+        are issued only after the provider confirms (webhook or server-side status fetch). If the PSP is unreachable or no payment account is active for the organization''s payment route, the order is still
+        created as `pending_payment` with `payment_error` set (`payment_provider_unavailable` / `payment_method_unavailable`); the buyer can retry via `POST /storefront/orders/{order}/payments`.
 
 
         Errors: `400 idempotency_key_required` / `idempotency_key_invalid`; `409 idempotency_key_conflict`, `inventory_unavailable`, `event_not_on_sale`, `sales_window_closed`, `promotion_exhausted`, `free_orders_disabled`,
-        `payment_method_unavailable`, `currency_not_supported`; `422` validation, `ticket_type_unavailable`, `ticket_type_not_in_channel`, `quantity_*`, `order_limit_exceeded`, `promotion_invalid`, `channel_unavailable`;
-        `404` unknown organization or event. Rate limited (`storefront-checkout`).'
+        `currency_not_supported`; `422` validation, `ticket_type_unavailable`, `ticket_type_not_in_channel`, `quantity_*`, `order_limit_exceeded`, `promotion_invalid`, `channel_unavailable`; `404` unknown
+        organization or event. Rate limited (`storefront-checkout`).'
       security: []
       parameters:
       - $ref: '#/components/parameters/CorrelationId'
@@ -5746,7 +5746,8 @@ paths:
       - Webshop settings
       operationId: verifyDomain
       summary: Verify a custom domain via DNS TXT
-      description: 'Looks up the TXT record server-side. `verified` on a match, otherwise `failed` with `last_check_result`. Also re-checked by the scheduled `ticketos:domains-verify`.
+      description: 'Looks up the TXT record `_ticketos.<domain>` (value `ticketos-verify=<token>`) server-side. `verified` on a match; a verified domain whose record disappeared becomes `failed`; otherwise
+        it stays `pending`. See `last_check_result`. Also re-checked by the scheduled `ticketos:domains-verify`.
 
 
         Permission: `organization.update`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own

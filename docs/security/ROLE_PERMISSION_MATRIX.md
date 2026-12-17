@@ -95,6 +95,30 @@ Vanaf Sprint 2 (ADR-0012) dwingt de API ook deze permissions af:
 - Permissions voor finance, access en reports bestaan in de catalogus;
   hun endpoints volgen in latere sprints.
 
+Vanaf Sprint 3 (ADR-0013) dwingt de API ook deze permissions af:
+
+| Permission | Wat het toelaat |
+| --- | --- |
+| `orders.view` (ook event-scoped) | orders, orderregels, betalingen, refunds, tickets en historiek lezen |
+| `orders.manage` | een onbetaalde order annuleren, de bevestigingsmail opnieuw sturen |
+| `orders.manage` **en** `finance.manage` | een betaalde order annuleren (= volledige refund) |
+| `finance.manage` | refunds aanvragen (volledig, per ticket, deelbedrag), mislukte refunds opnieuw proberen, betaalroute/btw/kosten instellen, een sandbox-betaalaccount aanmaken |
+| `finance.view` | betaalroute, btw-/kosteninstellingen en betaalaccounts lezen (nooit secrets) |
+| `organization.view` | branding en eigen domeinen lezen |
+| `organization.update` | branding wijzigen, eigen domeinen toevoegen, verifiëren en verwijderen |
+
+- Supportsessies (`config/ticketos.php` → `support.permissions`)
+  krijgen in deze release **geen** `orders.*`- of `finance.*`-rechten:
+  platformsupport ziet geen klant- en ordergegevens en kan geen refunds
+  starten. Een support-workflow voor orders vraagt een aparte beslissing
+  (minimale gegevens, audit).
+- API-keys: alleen `orders:read` (orderlijst en -detail). Refunds,
+  annulering en instellingen zijn nooit met een API-key bereikbaar.
+- De publieke storefront heeft geen rollen: een koper ziet alleen de
+  eigen order met het order-access-token.
+- De frontend verbergt acties zonder recht; de backend blijft
+  autoritatief (`RefundAndCancelTest::test_permissions_for_refund_and_cancel`).
+
 ## 3. Platformrollen
 
 Platformrollen worden toegekend via `user_platform_roles`, met het
