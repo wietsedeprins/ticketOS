@@ -65,6 +65,10 @@ versies volgen sprints tot de eerste release.
 - `.env.example`: storefront-, sandbox-PSP-, webhook- en
   commerce-variabelen.
 
+### Beveiliging
+- `guzzlehttp/guzzle` 8.7.0 → 8.8.1 (en `guzzlehttp/psr7` 3.6.1 → 3.7.0)
+  voor GHSA-jxpx-53gf-mvvw.
+
 ### Niet in deze sprint
 - Ledger, commissies, facturen, payouts en reconciliatie (Sprint 5).
 - Ticket transfer, wallets en personalisatie (Sprint 4).

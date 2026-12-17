@@ -516,10 +516,35 @@ De commits op `claude/zealous-cerf-2dbawz` sinds `origin/main`:
 | `4cf9bf1` | seeder en `.env.example` |
 | `316365a` | frontend |
 | `a5851ae` | ADR-0013 en documentatie |
-| + afrondingscommit | UUID-melding, testplan en rapport |
+| `5ba7a81` | checkout: correcte melding bij een niet-UUID-key |
+| `69827dc` | testplan en rapport |
+| `ca6e583` | `guzzlehttp/guzzle` 8.7.0 → 8.8.1 (en `psr7` 3.6.1 → 3.7.0) |
+| + deze commit | PR-link en CI-resultaat in dit rapport |
 
-De PR-link en het CI-resultaat volgen in een vervolgcommit, nadat ze
-effectief bevestigd zijn.
+**Push:** bevestigd. `origin/claude/zealous-cerf-2dbawz` stond op
+`ca6e583`.
+
+**PR:** wietsedeprins/ticketOS#17
+(https://github.com/wietsedeprins/ticketOS/pull/17), naar `main`.
+
+**CI op `ca6e583`:** alle 4 jobs `success`:
+
+- Lint & test (PHP 8.4, MariaDB 13.1, Redis 8.12);
+- Lint, typecheck, test & build (Node 22);
+- Format, analyze & test (Flutter 3.50);
+- Compose stack from a fresh clone + smoke tests.
+
+Het eerste CI-resultaat op `69827dc` faalde op de stap `composer audit`.
+Er was die dag een nieuwe advisory voor Guzzle gepubliceerd
+(GHSA-jxpx-53gf-mvvw: de Proxy-header van een request werd als
+HTTP-proxy gebruikt op CLI-applicatieservers). Dat is opgelost met
+`ca6e583`.
+
+Na de patch zijn lokaal uitgevoerd:
+
+- `composer audit` → geen advisories;
+- `composer validate --strict` → geldig;
+- de volledige backend-suite → 370 passed (exit 0).
 
 ## 10. Open punten en risico's
 
