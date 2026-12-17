@@ -76,7 +76,7 @@ final class CheckoutController extends StorefrontController
             throw new ApiException('idempotency_key_required', __('inventory.idempotency_key_required'), 400);
         }
         if (preg_match(self::UUID, $key) !== 1) {
-            throw new ApiException('idempotency_key_invalid', __('inventory.idempotency_key_invalid'), 400);
+            throw new ApiException('idempotency_key_invalid', __('orders.errors.idempotency_key_not_uuid'), 400);
         }
 
         return $key;

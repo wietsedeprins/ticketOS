@@ -2,6 +2,7 @@
 
 return [
     'errors' => [
+        'idempotency_key_not_uuid' => 'De Idempotency-Key van een bestelling moet een UUID zijn (bijvoorbeeld 3f2b8c1e-6a4d-4f7e-9b21-0c5d8e7a1f42).',
         'idempotency_conflict' => 'Deze Idempotency-Key werd al gebruikt voor een andere bestelling.',
         'checkout_expired' => 'Je reservatie is verlopen. Begin opnieuw.',
         'free_orders_disabled' => 'Gratis bestellingen zijn niet beschikbaar.',

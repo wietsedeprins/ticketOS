@@ -73,6 +73,20 @@ final class PaymentEdgeCasesTest extends TestCase
         $this->assertSame(1, $this->stock($this->ticketType)['reserved']);
     }
 
+    public function test_checkout_requires_a_uuid_idempotency_key_and_says_so(): void
+    {
+        $payload = $this->checkoutPayload($this->org, $this->event, [$this->ticketType->public_id => 1]);
+
+        $this->postJson('/api/v1/storefront/checkout', $payload)
+            ->assertStatus(400)->assertJsonPath('error.code', 'idempotency_key_required');
+        $this->postJson('/api/v1/storefront/checkout', $payload, ['Idempotency-Key' => 'demo-checkout-001', 'Accept-Language' => 'en'])
+            ->assertStatus(400)
+            ->assertJsonPath('error.code', 'idempotency_key_invalid')
+            ->assertJsonPath('error.message', __('orders.errors.idempotency_key_not_uuid', [], 'en'));
+        $this->assertSame(0, Order::query()->withoutGlobalScope('tenant')->count());
+        $this->assertSame(0, $this->stock($this->ticketType)['reserved']);
+    }
+
     public function test_unpaid_order_expires_releases_stock_and_cancels_the_psp_payment(): void
     {
         $order = $this->orderOf($this->checkout($this->org, $this->event, [$this->ticketType->public_id => 2])->assertCreated());

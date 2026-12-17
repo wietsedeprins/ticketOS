@@ -2,6 +2,7 @@
 
 return [
     'errors' => [
+        'idempotency_key_not_uuid' => 'L’Idempotency-Key d’une commande doit être un UUID (par exemple 3f2b8c1e-6a4d-4f7e-9b21-0c5d8e7a1f42).',
         'idempotency_conflict' => 'Cette Idempotency-Key a déjà été utilisée pour une autre commande.',
         'checkout_expired' => 'Votre réservation a expiré. Veuillez recommencer.',
         'free_orders_disabled' => 'Les commandes gratuites ne sont pas disponibles.',

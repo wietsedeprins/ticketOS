@@ -2,6 +2,7 @@
 
 return [
     'errors' => [
+        'idempotency_key_not_uuid' => 'The Idempotency-Key for a checkout must be a UUID (for example 3f2b8c1e-6a4d-4f7e-9b21-0c5d8e7a1f42).',
         'idempotency_conflict' => 'This Idempotency-Key was already used for a different checkout.',
         'checkout_expired' => 'Your reservation has expired. Please start again.',
         'free_orders_disabled' => 'Free orders are not available.',
