@@ -44,6 +44,14 @@ tags:
     description: Venues, events, access zones, ticket types, price phases, sales channels and promotions.
   - name: Inventory
     description: Reservations on the one shared inventory used by every sales channel.
+  - name: Storefront
+    description: Public marketplace, organizer webshops, checkout and the buyer order page. No login, no tenant context.
+  - name: Webhooks
+    description: Signed PSP webhooks.
+  - name: Orders
+    description: Organizer order management, refunds and cancellations.
+  - name: Webshop settings
+    description: Branding, custom domains, payment route, tax and fee settings.
 paths:
   /health:
     get:
@@ -4452,6 +4460,1548 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /storefront/events:
+    get:
+      tags:
+      - Storefront
+      operationId: listMarketplaceEvents
+      summary: 'Marketplace: published events on sale'
+      description: 'Public TicketOS marketplace. Lists published events of active organizations that sell through the `marketplace` channel. Cursor paginated; `Cache-Control: public, max-age=30`. Rate limited
+        (`storefront`).'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: Events.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/StorefrontEvent'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+                required:
+                - data
+                - meta
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /storefront/organizations/{slug}:
+    get:
+      tags:
+      - Storefront
+      operationId: getOrganizerStore
+      summary: 'Organizer webshop: branding and events'
+      description: Public organizer webshop (also served on a verified custom domain, see `docs/DNS_TLS.md`). Lists the organization's published events in the `organizer_store` channel. Unknown or inactive
+        organizations answer `404`.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Organization slug.
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/PageCursor'
+      responses:
+        '200':
+          description: Store.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      organization:
+                        type: object
+                        properties:
+                          slug:
+                            type: string
+                          name:
+                            type: string
+                          branding:
+                            type: object
+                            properties:
+                              tagline:
+                                type:
+                                - string
+                                - 'null'
+                              primary_color:
+                                type:
+                                - string
+                                - 'null'
+                              accent_color:
+                                type:
+                                - string
+                                - 'null'
+                              support_email:
+                                type:
+                                - string
+                                - 'null'
+                      events:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/StorefrontEvent'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+                required:
+                - data
+                - meta
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /storefront/organizations/{slug}/events/{eventSlug}:
+    get:
+      tags:
+      - Storefront
+      operationId: getStorefrontEvent
+      summary: Event detail with ticket selection
+      description: 'Event detail with the ticket types sold in the requested channel. Prices are computed server-side by the active price phase; availability is a coarse level (`available`, `limited`, `sold_out`),
+        never an exact stock count. `Cache-Control: no-store`.'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Organization slug.
+      - name: eventSlug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Event slug.
+      - name: channel
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - marketplace
+          - organizer_store
+          default: organizer_store
+      responses:
+        '200':
+          description: Event.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      event:
+                        $ref: '#/components/schemas/StorefrontEvent'
+                      channel:
+                        type:
+                        - string
+                        - 'null'
+                        enum:
+                        - marketplace
+                        - organizer_store
+                        - null
+                      ticket_types:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id:
+                              type: string
+                            name:
+                              type: string
+                            description:
+                              type:
+                              - string
+                              - 'null'
+                            category:
+                              type: string
+                            price_minor:
+                              type: integer
+                              description: Integer minor units (cents).
+                            currency:
+                              type: string
+                            min_per_order:
+                              type: integer
+                            max_per_order:
+                              type:
+                              - integer
+                              - 'null'
+                            on_sale:
+                              type: boolean
+                            availability:
+                              type: string
+                              enum:
+                              - available
+                              - limited
+                              - sold_out
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /storefront/checkout:
+    post:
+      tags:
+      - Storefront
+      operationId: storefrontCheckout
+      summary: 'Checkout: reserve, create order and start payment'
+      description: 'One call: reserves stock through the shared reservation engine, writes the order with snapshots of price, discount, service fee, tax and currency (all computed server-side; price fields
+        in the request are ignored), then creates the payment at the PSP outside the database transaction. Returns the order (with the provider checkout URL in `payment.checkout_url`) and the `access_token`
+        for the buyer''s order page. A free order (total 0, free orders enabled) is confirmed and issued immediately without a payment. A browser redirect back from the PSP is never proof of payment: tickets
+        are issued only after the provider confirms (webhook or server-side status fetch). If the PSP is unreachable or no payment account is active for the organization''s payment route, the order is still
+        created as `pending_payment` with `payment_error` set (`payment_provider_unavailable` / `payment_method_unavailable`); the buyer can retry via `POST /storefront/orders/{order}/payments`.
+
+
+        Errors: `400 idempotency_key_required` / `idempotency_key_invalid`; `409 idempotency_key_conflict`, `inventory_unavailable`, `event_not_on_sale`, `sales_window_closed`, `promotion_exhausted`, `free_orders_disabled`,
+        `currency_not_supported`; `422` validation, `ticket_type_unavailable`, `ticket_type_not_in_channel`, `quantity_*`, `order_limit_exceeded`, `promotion_invalid`, `channel_unavailable`; `404` unknown
+        organization or event. Rate limited (`storefront-checkout`).'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: UUID chosen by the browser per checkout attempt. The same key with the same request replays the order; with another request it answers `409 idempotency_key_conflict`.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutInput'
+      responses:
+        '201':
+          description: Order created.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CheckoutResult'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Idempotent-Replayed:
+              description: '`true` when this response replays an earlier request with the same Idempotency-Key.'
+              schema:
+                type: string
+                enum:
+                - 'true'
+                - 'false'
+            Cache-Control:
+              description: '`no-store`.'
+              schema:
+                type: string
+        '200':
+          description: Replay of an earlier checkout with the same Idempotency-Key.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CheckoutResult'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Idempotent-Replayed:
+              description: '`true` when this response replays an earlier request with the same Idempotency-Key.'
+              schema:
+                type: string
+                enum:
+                - 'true'
+                - 'false'
+            Cache-Control:
+              description: '`no-store`.'
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /storefront/orders/{order}:
+    get:
+      tags:
+      - Storefront
+      operationId: getStorefrontOrder
+      summary: Buyer order status page
+      description: Order status for the buyer (return page polling). While the order is `pending_payment` and the last status fetch is older than `payments.poll_sync_seconds`, the server fetches the payment
+        status from the PSP itself; the redirect alone changes nothing. QR tokens are shown only for active tickets and only to the holder of the order token. The buyer e-mail address is never returned.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: order
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      - name: X-Order-Token
+        in: header
+        required: true
+        description: Order access token returned by checkout. Kept by the browser in sessionStorage; compared as a hash server-side. A wrong or missing token answers `404 order_not_found`.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Order.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StorefrontOrder'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Cache-Control:
+              description: '`no-store`.'
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /storefront/orders/{order}/payments:
+    post:
+      tags:
+      - Storefront
+      operationId: retryStorefrontPayment
+      summary: Start a new payment attempt
+      description: 'Creates a new payment attempt for a `pending_payment` order that has no open attempt (previous one failed, expired or could not be created). Limited to `payments.max_attempts_per_order`
+        attempts. Errors: `409 order_not_payable`, `payment_attempts_exceeded`, `payment_method_unavailable`; `502 payment_provider_unavailable`.'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: order
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      - name: X-Order-Token
+        in: header
+        required: true
+        description: Order access token returned by checkout. Kept by the browser in sessionStorage; compared as a hash server-side. A wrong or missing token answers `404 order_not_found`.
+        schema:
+          type: string
+      responses:
+        '201':
+          description: Order with the new payment attempt.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/StorefrontOrder'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Cache-Control:
+              description: '`no-store`.'
+              schema:
+                type: string
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '502':
+          description: PSP unreachable (`payment_provider_unavailable`).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /storefront/orders/{order}/tickets.pdf:
+    get:
+      tags:
+      - Storefront
+      operationId: downloadTicketsPdf
+      summary: Download tickets as PDF (signed URL)
+      description: Only through the temporary signed URL in `tickets_pdf_url` (30 minutes) or the confirmation e-mail. Contains active tickets with their QR codes; refunded or revoked tickets are left out.
+        An invalid or expired signature answers `403`.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: order
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      - name: expires
+        in: query
+        required: true
+        schema:
+          type: integer
+      - name: signature
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: PDF document.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /storefront/domains/resolve:
+    get:
+      tags:
+      - Storefront
+      operationId: resolveStorefrontDomain
+      summary: Resolve a custom domain to an organizer store
+      description: Used by the storefront app when served on a custom domain. Only `verified` domains of active organizations resolve; anything else answers `404`.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: host
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 253
+      responses:
+        '200':
+          description: Organization slug.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      organization:
+                        type: string
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /storefront/domains/tls-allowed:
+    get:
+      tags:
+      - Storefront
+      operationId: storefrontTlsAllowed
+      summary: On-demand TLS check for the edge proxy
+      description: 'For the edge proxy''s on-demand certificate issuance (e.g. Caddy `ask`): `200` with an empty body if `domain` is a verified custom domain, otherwise `404`. Prevents certificates being
+        requested for arbitrary host names (`docs/DNS_TLS.md`).'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - name: domain
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Certificate may be issued.
+        '404':
+          description: Unknown or unverified domain.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /webhooks/payments/{provider}:
+    post:
+      tags:
+      - Webhooks
+      operationId: receivePaymentWebhook
+      summary: PSP webhook receiver
+      description: 'Authenticated by the provider signature, not by a session. The raw body (max 64 KB) is verified first (sandbox: `X-Sandbox-Signature: t=<unix>,v1=<hex hmac-sha256(secret, t.body)>`, 300
+        s tolerance); an invalid or stale signature is stored as `rejected` and answers `401 webhook_signature_invalid`. A valid event is stored once per provider event ID (duplicates answer `200` with `duplicate:
+        true`) and processed asynchronously. Processing never trusts the body: it fetches the payment or refund status from the provider and moves the local status forward only (out-of-order events cannot
+        undo `paid`). Unknown providers answer `404`; `413 payload_too_large`. Rate limited (`webhooks`).'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z0-9_]{2,30}$
+          example: sandbox
+      - name: X-Sandbox-Signature
+        in: header
+        required: false
+        description: Signature header of the sandbox provider; real providers use their own scheme.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: 'Provider-specific event. Sandbox: `{id, type, created_at, data: {payment_ref | refund_ref}}`.'
+      responses:
+        '200':
+          description: Accepted or duplicate.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      received:
+                        type: boolean
+                      duplicate:
+                        type: boolean
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          description: Body larger than 64 KB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/orders:
+    get:
+      tags:
+      - Orders
+      operationId: listOrders
+      summary: List orders
+      description: 'Newest first, cursor paginated. Members without organization-wide `orders.view` see only orders of events they are assigned to.
+
+
+        Permission: `orders.view (organization-wide or for the event)`. API scope: `orders:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare
+        a scope) or the caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - $ref: '#/components/parameters/PageLimit'
+      - $ref: '#/components/parameters/PageCursor'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - pending_payment
+          - paid
+          - partially_refunded
+          - refunded
+          - expired
+          - cancelled
+      - name: event_id
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Orders.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OrderResource'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/orders/{order}:
+    get:
+      tags:
+      - Orders
+      operationId: getOrder
+      summary: Show an order with lines, payments, refunds, tickets and history
+      description: 'Snapshots of price, discount, fee, tax and currency as they were at checkout. Never contains QR tokens or provider secrets.
+
+
+        Permission: `orders.view (organization-wide or for the event)`. API scope: `orders:read`. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare
+        a scope) or the caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      - apiKey: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: order
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Order.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrderDetail'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Cache-Control:
+              description: '`no-store`.'
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/orders/{order}/refunds:
+    post:
+      tags:
+      - Orders
+      operationId: refundOrder
+      summary: Refund an order (full, per ticket or partial amount)
+      description: 'Without a body: full refund of the remaining balance (all active tickets refunded, QR tokens revoked, stock returned). With `ticket_ids`: refunds those tickets at their paid share. With
+        `amount_minor`: partial amount without revoking tickets. The amount is reserved atomically against the payment (never more than paid minus refunded) and the PSP call happens outside the database transaction;
+        the order moves to `partially_refunded`/`refunded` once the provider confirms. Sandbox only in this release: no real money moves. Errors: `400 idempotency_key_required`; `409 order_not_refundable`,
+        `idempotency_key_conflict`; `422 refund_exceeds_balance`, `ticket_not_refundable`.
+
+
+        Permission: `finance.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: order
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: 8–128 of `A-Za-z0-9_-:.`; the same key replays the original refund.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundInput'
+      responses:
+        '201':
+          description: Refund requested.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/RefundResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Idempotent-Replayed:
+              description: '`true` when this response replays an earlier request with the same Idempotency-Key.'
+              schema:
+                type: string
+                enum:
+                - 'true'
+                - 'false'
+        '200':
+          description: Replay.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/RefundResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+          headers:
+            Idempotent-Replayed:
+              description: '`true` when this response replays an earlier request with the same Idempotency-Key.'
+              schema:
+                type: string
+                enum:
+                - 'true'
+                - 'false'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/orders/{order}/cancel:
+    post:
+      tags:
+      - Orders
+      operationId: cancelOrder
+      summary: Cancel an order
+      description: 'A `pending_payment` order: the open payment is cancelled at the PSP and the reservation released. A paid order: all tickets are refunded and revoked (full refund) — this needs `finance.manage`
+        too. Errors: `409 order_not_cancellable`.
+
+
+        Permission: `orders.manage (+ finance.manage when paid)`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope)
+        or the caller''s own active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: order
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 200
+      responses:
+        '200':
+          description: Order after cancellation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrderDetail'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/orders/{order}/resend-confirmation:
+    post:
+      tags:
+      - Orders
+      operationId: resendOrderConfirmation
+      summary: Resend the confirmation e-mail
+      description: 'Queues the confirmation e-mail with the tickets again. Only for orders with issued tickets (`409 order_not_paid`).
+
+
+        Permission: `orders.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: order
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '202':
+          description: Queued.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      queued:
+                        type: boolean
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/refunds/{refund}/retry:
+    post:
+      tags:
+      - Orders
+      operationId: retryRefund
+      summary: Retry a failed refund at the PSP
+      description: 'Only refunds in status `failed` (`409 refund_not_retryable`). The same refund record is sent again, so no second refund can be created.
+
+
+        Permission: `finance.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: refund
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Refund.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/RefundResource'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/branding:
+    get:
+      tags:
+      - Webshop settings
+      operationId: getBranding
+      summary: Show webshop branding
+      description: 'Branding of the organizer webshop.
+
+
+        Permission: `organization.view`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own
+        active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      responses:
+        '200':
+          description: Branding.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      display_name:
+                        type:
+                        - string
+                        - 'null'
+                        maxLength: 120
+                      tagline:
+                        type:
+                        - string
+                        - 'null'
+                        maxLength: 200
+                      primary_color:
+                        type:
+                        - string
+                        - 'null'
+                        pattern: ^#[0-9a-fA-F]{6}$
+                      accent_color:
+                        type:
+                        - string
+                        - 'null'
+                        pattern: ^#[0-9a-fA-F]{6}$
+                      support_email:
+                        type:
+                        - string
+                        - 'null'
+                        format: email
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      tags:
+      - Webshop settings
+      operationId: updateBranding
+      summary: Update webshop branding
+      description: 'Colours are validated as `#rrggbb` and rendered through CSS variables only (no custom HTML/CSS).
+
+
+        Permission: `organization.update`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own
+        active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                display_name:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 120
+                tagline:
+                  type:
+                  - string
+                  - 'null'
+                  maxLength: 200
+                primary_color:
+                  type:
+                  - string
+                  - 'null'
+                  pattern: ^#[0-9a-fA-F]{6}$
+                accent_color:
+                  type:
+                  - string
+                  - 'null'
+                  pattern: ^#[0-9a-fA-F]{6}$
+                support_email:
+                  type:
+                  - string
+                  - 'null'
+                  format: email
+      responses:
+        '200':
+          description: Branding.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      display_name:
+                        type:
+                        - string
+                        - 'null'
+                        maxLength: 120
+                      tagline:
+                        type:
+                        - string
+                        - 'null'
+                        maxLength: 200
+                      primary_color:
+                        type:
+                        - string
+                        - 'null'
+                        pattern: ^#[0-9a-fA-F]{6}$
+                      accent_color:
+                        type:
+                        - string
+                        - 'null'
+                        pattern: ^#[0-9a-fA-F]{6}$
+                      support_email:
+                        type:
+                        - string
+                        - 'null'
+                        format: email
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/domains:
+    get:
+      tags:
+      - Webshop settings
+      operationId: listDomains
+      summary: List custom domains
+      description: 'Custom webshop domains with the DNS records to publish.
+
+
+        Permission: `organization.view`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own
+        active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      responses:
+        '200':
+          description: Domains.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OrganizationDomain'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      tags:
+      - Webshop settings
+      operationId: addDomain
+      summary: Add a custom domain
+      description: 'Starts as `pending`. Publish the returned CNAME and TXT records, then verify. Errors: `409 domain_taken`; `422 domain_reserved` (platform host names) or invalid host name.
+
+
+        Permission: `organization.update`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own
+        active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - domain
+              properties:
+                domain:
+                  type: string
+                  maxLength: 253
+                  example: tickets.example.test
+      responses:
+        '201':
+          description: Domain.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrganizationDomain'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/domains/{domain}:
+    delete:
+      tags:
+      - Webshop settings
+      operationId: deleteDomain
+      summary: Remove a custom domain
+      description: 'The domain stops resolving and no new TLS certificates are issued for it.
+
+
+        Permission: `organization.update`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own
+        active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: domain
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      deleted:
+                        type: boolean
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/domains/{domain}/verify:
+    post:
+      tags:
+      - Webshop settings
+      operationId: verifyDomain
+      summary: Verify a custom domain via DNS TXT
+      description: 'Looks up the TXT record `_ticketos.<domain>` (value `ticketos-verify=<token>`) server-side. `verified` on a match; a verified domain whose record disappeared becomes `failed`; otherwise
+        it stays `pending`. See `last_check_result`. Also re-checked by the scheduled `ticketos:domains-verify`.
+
+
+        Permission: `organization.update`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own
+        active support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      - name: domain
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Public ULID.
+      responses:
+        '200':
+          description: Domain.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrganizationDomain'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/commerce-settings:
+    get:
+      tags:
+      - Webshop settings
+      operationId: getCommerceSettings
+      summary: Show payment route, tax and fee settings
+      description: 'Values fall back to platform defaults from configuration; nothing is hardcoded.
+
+
+        Permission: `finance.view`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      responses:
+        '200':
+          description: Settings.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      settings:
+                        type: object
+                        properties:
+                          payment_route:
+                            type: string
+                            enum:
+                            - platform
+                            - organizer
+                            description: '`platform`: TicketOS PSP account (route A). `organizer`: the organizer''s own PSP account (route B).'
+                          ticket_tax_rate_bp:
+                            type: integer
+                            description: Basis points (600 = 6%).
+                          service_fee_fixed_minor:
+                            type: integer
+                            description: Integer minor units (cents).
+                          service_fee_rate_bp:
+                            type: integer
+                          service_fee_tax_rate_bp:
+                            type: integer
+                      route_ready:
+                        type: boolean
+                        description: An active payment account exists for the chosen route.
+                      live_payments_enabled:
+                        type: boolean
+                        description: Always false in this release.
+                      accounts:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PaymentAccount'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    put:
+      tags:
+      - Webshop settings
+      operationId: updateCommerceSettings
+      summary: Update payment route, tax and fee settings
+      description: 'Applies to new orders only; existing orders keep their snapshots. Bounds come from configuration.
+
+
+        Permission: `finance.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                payment_route:
+                  type: string
+                  enum:
+                  - platform
+                  - organizer
+                  description: '`platform`: TicketOS PSP account (route A). `organizer`: the organizer''s own PSP account (route B).'
+                ticket_tax_rate_bp:
+                  type: integer
+                  description: Basis points (600 = 6%).
+                service_fee_fixed_minor:
+                  type: integer
+                  description: Integer minor units (cents).
+                service_fee_rate_bp:
+                  type: integer
+                service_fee_tax_rate_bp:
+                  type: integer
+      responses:
+        '200':
+          description: Settings.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      settings:
+                        type: object
+                        properties:
+                          payment_route:
+                            type: string
+                            enum:
+                            - platform
+                            - organizer
+                            description: '`platform`: TicketOS PSP account (route A). `organizer`: the organizer''s own PSP account (route B).'
+                          ticket_tax_rate_bp:
+                            type: integer
+                            description: Basis points (600 = 6%).
+                          service_fee_fixed_minor:
+                            type: integer
+                            description: Integer minor units (cents).
+                          service_fee_rate_bp:
+                            type: integer
+                          service_fee_tax_rate_bp:
+                            type: integer
+                      route_ready:
+                        type: boolean
+                        description: An active payment account exists for the chosen route.
+                      live_payments_enabled:
+                        type: boolean
+                        description: Always false in this release.
+                      accounts:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/PaymentAccount'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /organizations/{organization}/payment-accounts/sandbox:
+    post:
+      tags:
+      - Webshop settings
+      operationId: createSandboxPaymentAccount
+      summary: Create an organizer sandbox PSP account (route B)
+      description: 'Creates a test-mode account at the built-in sandbox provider; its webhook secret is generated and stored encrypted, never returned. Live accounts cannot be created in this release. Errors:
+        `409 sandbox_disabled`.
+
+
+        Permission: `finance.manage`. Not available to API keys. Tenant context comes from the caller''s active membership, an API credential (only on routes that declare a scope) or the caller''s own active
+        support session (`X-Support-Session`). Another tenant''s organization or child IDs answer `404`.'
+      security:
+      - sessionCookie: []
+      - bearerAuth: []
+      parameters:
+      - $ref: '#/components/parameters/CorrelationId'
+      - $ref: '#/components/parameters/AcceptLanguage'
+      - $ref: '#/components/parameters/OrganizationId'
+      - $ref: '#/components/parameters/SupportSession'
+      responses:
+        '201':
+          description: Account.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PaymentAccount'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                required:
+                - data
+                - meta
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 components:
   parameters:
     OrganizationId:
@@ -6213,6 +7763,838 @@ components:
               - string
               - 'null'
               format: date-time
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    StorefrontEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: storefront_event
+        attributes:
+          type: object
+          properties:
+            slug:
+              type: string
+            organization:
+              type:
+              - object
+              - 'null'
+              properties:
+                slug:
+                  type: string
+                name:
+                  type: string
+            name:
+              type: string
+            description:
+              type:
+              - string
+              - 'null'
+            terms:
+              type:
+              - string
+              - 'null'
+            status:
+              type: string
+            starts_at:
+              type: string
+              format: date-time
+            ends_at:
+              type: string
+              format: date-time
+            doors_open_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            timezone:
+              type: string
+            currency:
+              type: string
+            max_tickets_per_order:
+              type:
+              - integer
+              - 'null'
+            venue:
+              type:
+              - object
+              - 'null'
+              properties:
+                name:
+                  type: string
+                city:
+                  type:
+                  - string
+                  - 'null'
+                country_code:
+                  type:
+                  - string
+                  - 'null'
+      required:
+      - id
+      - type
+      - attributes
+    CheckoutInput:
+      type: object
+      required:
+      - organization
+      - event_id
+      - channel
+      - items
+      - buyer
+      - terms_accepted
+      properties:
+        organization:
+          type: string
+          description: Organization slug of the store (resolved server-side; no internal IDs).
+        event_id:
+          type: string
+        channel:
+          type: string
+          enum:
+          - marketplace
+          - organizer_store
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required:
+            - ticket_type_id
+            - quantity
+            properties:
+              ticket_type_id:
+                type: string
+              quantity:
+                type: integer
+                minimum: 1
+        promotion_code:
+          type:
+          - string
+          - 'null'
+          maxLength: 40
+        access_code:
+          type:
+          - string
+          - 'null'
+          maxLength: 64
+        buyer:
+          type: object
+          required:
+          - email
+          - first_name
+          - last_name
+          properties:
+            email:
+              type: string
+              format: email
+            first_name:
+              type: string
+            last_name:
+              type: string
+        locale:
+          type: string
+          enum:
+          - nl
+          - fr
+          - en
+        organizer_marketing_opt_in:
+          type: boolean
+          default: false
+          description: Opt-in for the organizer only; never pre-ticked, never a TicketOS subscription.
+        terms_accepted:
+          type: boolean
+          const: true
+      description: Any price, fee or total sent by the client is ignored.
+    CheckoutResult:
+      type: object
+      properties:
+        order:
+          $ref: '#/components/schemas/StorefrontOrder'
+        access_token:
+          type: string
+          description: Order access token (HMAC of the order ID with the application key; also returned on an idempotent replay). Send as `X-Order-Token`. The PSP checkout URL is in `order.attributes.payment.checkout_url`.
+        payment_error:
+          type:
+          - string
+          - 'null'
+          description: Error code when the PSP could not be reached; the order stays `pending_payment`.
+    StorefrontOrder:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: order
+        attributes:
+          type: object
+          properties:
+            order_number:
+              type: string
+            status:
+              type: string
+              enum:
+              - pending_payment
+              - paid
+              - partially_refunded
+              - refunded
+              - expired
+              - cancelled
+            currency:
+              type: string
+            subtotal_minor:
+              type: integer
+              description: Integer minor units (cents).
+            discount_minor:
+              type: integer
+              description: Integer minor units (cents).
+            service_fee_minor:
+              type: integer
+              description: Integer minor units (cents).
+            tax_minor:
+              type: integer
+              description: Integer minor units (cents).
+            total_minor:
+              type: integer
+              description: Integer minor units (cents).
+            refunded_minor:
+              type: integer
+              description: Integer minor units (cents).
+            is_free:
+              type: boolean
+            locale:
+              type: string
+            expires_at:
+              type: string
+              format: date-time
+            paid_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            buyer:
+              type: object
+              properties:
+                first_name:
+                  type:
+                  - string
+                  - 'null'
+                last_name:
+                  type:
+                  - string
+                  - 'null'
+            event:
+              type: object
+              properties:
+                id:
+                  type: string
+                slug:
+                  type: string
+                name:
+                  type: string
+                starts_at:
+                  type: string
+                  format: date-time
+                timezone:
+                  type: string
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  description:
+                    type: string
+                  quantity:
+                    type: integer
+                  unit_price_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+                  discount_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+                  service_fee_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+                  tax_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+                  line_total_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+            payment:
+              type:
+              - object
+              - 'null'
+              properties:
+                id:
+                  type: string
+                status:
+                  type: string
+                  enum:
+                  - created
+                  - creation_failed
+                  - open
+                  - pending
+                  - paid
+                  - failed
+                  - canceled
+                  - expired
+                checkout_url:
+                  type:
+                  - string
+                  - 'null'
+                attempt:
+                  type: integer
+            tickets:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  ticket_number:
+                    type: string
+                  ticket_type:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                    - active
+                    - refunded
+                    - revoked
+                  qr_token:
+                    type:
+                    - string
+                    - 'null'
+                    description: Opaque random token (no personal data); null unless the ticket is active.
+            tickets_pdf_url:
+              type:
+              - string
+              - 'null'
+              description: Temporary signed URL (30 minutes).
+      required:
+      - id
+      - type
+      - attributes
+    OrderResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: order
+        attributes:
+          type: object
+          properties:
+            order_number:
+              type: string
+            status:
+              type: string
+              enum:
+              - pending_payment
+              - paid
+              - partially_refunded
+              - refunded
+              - expired
+              - cancelled
+            event_id:
+              type: string
+            event_name:
+              type: string
+            sales_channel:
+              type: string
+            customer:
+              type: object
+              properties:
+                id:
+                  type: string
+                email:
+                  type: string
+                first_name:
+                  type: string
+                last_name:
+                  type: string
+            currency:
+              type: string
+            subtotal_minor:
+              type: integer
+              description: Integer minor units (cents).
+            discount_minor:
+              type: integer
+              description: Integer minor units (cents).
+            service_fee_minor:
+              type: integer
+              description: Integer minor units (cents).
+            tax_minor:
+              type: integer
+              description: Integer minor units (cents).
+            total_minor:
+              type: integer
+              description: Integer minor units (cents).
+            refunded_minor:
+              type: integer
+              description: Integer minor units (cents).
+            is_free:
+              type: boolean
+            expires_at:
+              type: string
+              format: date-time
+            paid_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            cancelled_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    OrderDetail:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: order
+        attributes:
+          type: object
+          properties:
+            order_number:
+              type: string
+            status:
+              type: string
+              enum:
+              - pending_payment
+              - paid
+              - partially_refunded
+              - refunded
+              - expired
+              - cancelled
+            event_id:
+              type: string
+            event_name:
+              type: string
+            sales_channel:
+              type: string
+            customer:
+              type: object
+              properties:
+                id:
+                  type: string
+                email:
+                  type: string
+                first_name:
+                  type: string
+                last_name:
+                  type: string
+            currency:
+              type: string
+            subtotal_minor:
+              type: integer
+              description: Integer minor units (cents).
+            discount_minor:
+              type: integer
+              description: Integer minor units (cents).
+            service_fee_minor:
+              type: integer
+              description: Integer minor units (cents).
+            tax_minor:
+              type: integer
+              description: Integer minor units (cents).
+            total_minor:
+              type: integer
+              description: Integer minor units (cents).
+            refunded_minor:
+              type: integer
+              description: Integer minor units (cents).
+            is_free:
+              type: boolean
+            expires_at:
+              type: string
+              format: date-time
+            paid_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            cancelled_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  description:
+                    type: string
+                  category:
+                    type: string
+                  quantity:
+                    type: integer
+                  unit_price_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+                  discount_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+                  service_fee_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+                  tax_rate_bp:
+                    type: integer
+                  service_fee_tax_rate_bp:
+                    type: integer
+                  tax_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+                  line_total_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+            payments:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  attempt:
+                    type: integer
+                  provider:
+                    type: string
+                  settlement_model:
+                    type: string
+                    enum:
+                    - platform
+                    - organizer
+                  status:
+                    type: string
+                    enum:
+                    - created
+                    - creation_failed
+                    - open
+                    - pending
+                    - paid
+                    - failed
+                    - canceled
+                    - expired
+                  amount_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+                  refunded_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+                  failure_code:
+                    type:
+                    - string
+                    - 'null'
+                  paid_at:
+                    type:
+                    - string
+                    - 'null'
+                    format: date-time
+                  created_at:
+                    type:
+                    - string
+                    - 'null'
+                    format: date-time
+            refunds:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  kind:
+                    type: string
+                    enum:
+                    - order
+                    - unallocated
+                  status:
+                    type: string
+                    enum:
+                    - requested
+                    - processing
+                    - refunded
+                    - failed
+                  amount_minor:
+                    type: integer
+                    description: Integer minor units (cents).
+                  reason:
+                    type:
+                    - string
+                    - 'null'
+                  failure_code:
+                    type:
+                    - string
+                    - 'null'
+                  ticket_ids:
+                    type: array
+                    items:
+                      type: string
+                  completed_at:
+                    type:
+                    - string
+                    - 'null'
+                    format: date-time
+                  created_at:
+                    type:
+                    - string
+                    - 'null'
+                    format: date-time
+            tickets:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  ticket_number:
+                    type: string
+                  ticket_type:
+                    type: string
+                  status:
+                    type: string
+                    enum:
+                    - active
+                    - refunded
+                    - revoked
+                  issued_at:
+                    type: string
+                    format: date-time
+                  refunded_at:
+                    type:
+                    - string
+                    - 'null'
+                    format: date-time
+            history:
+              type: array
+              items:
+                type: object
+                properties:
+                  from:
+                    type:
+                    - string
+                    - 'null'
+                  to:
+                    type: string
+                  reason:
+                    type:
+                    - string
+                    - 'null'
+                  actor_type:
+                    type:
+                    - string
+                    - 'null'
+                  at:
+                    type:
+                    - string
+                    - 'null'
+                    format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    RefundInput:
+      type: object
+      description: Empty body = full refund of the remaining balance. `ticket_ids` and `amount_minor` are mutually exclusive.
+      properties:
+        ticket_ids:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            type: string
+        amount_minor:
+          type: integer
+          minimum: 1
+          description: Integer minor units (cents).
+        reason:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+    RefundResource:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: refund
+        attributes:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum:
+              - order
+              - unallocated
+              description: '`unallocated`: automatic refund of a payment that could not be applied (late or double payment).'
+            status:
+              type: string
+              enum:
+              - requested
+              - processing
+              - refunded
+              - failed
+            amount_minor:
+              type: integer
+              description: Integer minor units (cents).
+            currency:
+              type: string
+            reason:
+              type:
+              - string
+              - 'null'
+            failure_code:
+              type:
+              - string
+              - 'null'
+            completed_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    PaymentAccount:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: payment_account
+        attributes:
+          type: object
+          properties:
+            provider:
+              type: string
+            settlement_model:
+              type: string
+              enum:
+              - platform
+              - organizer
+            mode:
+              type: string
+              enum:
+              - test
+              - live
+            display_name:
+              type: string
+            owner:
+              type: string
+              enum:
+              - platform
+              - organization
+            status:
+              type: string
+              enum:
+              - active
+              - disabled
+            created_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+      required:
+      - id
+      - type
+      - attributes
+    OrganizationDomain:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Public ULID (lowercase).
+        type:
+          type: string
+          const: organization_domain
+        attributes:
+          type: object
+          properties:
+            domain:
+              type: string
+            status:
+              type: string
+              enum:
+              - pending
+              - verified
+              - failed
+            dns:
+              type: object
+              properties:
+                cname:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    value:
+                      type: string
+                txt:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    value:
+                      type: string
+            verified_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            last_checked_at:
+              type:
+              - string
+              - 'null'
+              format: date-time
+            last_check_result:
+              type:
+              - string
+              - 'null'
             created_at:
               type:
               - string

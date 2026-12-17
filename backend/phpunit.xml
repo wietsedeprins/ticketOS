@@ -43,6 +43,8 @@
         <env name="LOG_LEVEL" value="warning" force="true"/>
         <env name="MAIL_MAILER" value="array" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <!-- Synthetic, test-only key for QR ticket tokens. -->
+        <env name="TICKETOS_TICKET_TOKEN_KEY" value="c3ludGhldGljLXRlc3QtdGlja2V0LXRva2VuLWtleSE=" force="true"/>
         <env name="REDIS_PREFIX" value="ticketos_testing_" force="true"/>
         <env name="SESSION_DRIVER" value="array" force="true"/>
         <env name="PULSE_ENABLED" value="false"/>

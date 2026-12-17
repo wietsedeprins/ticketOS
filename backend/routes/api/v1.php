@@ -14,6 +14,8 @@ use App\Http\Controllers\Api\V1\Catalog\ReservationController;
 use App\Http\Controllers\Api\V1\Catalog\SalesChannelController;
 use App\Http\Controllers\Api\V1\Catalog\TicketTypeController;
 use App\Http\Controllers\Api\V1\Catalog\VenueController;
+use App\Http\Controllers\Api\V1\Commerce\OrderController;
+use App\Http\Controllers\Api\V1\Commerce\StorefrontSettingsController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Organizations\ApiCredentialController;
 use App\Http\Controllers\Api\V1\Organizations\ExportController;
@@ -23,10 +25,15 @@ use App\Http\Controllers\Api\V1\Organizations\MemberController;
 use App\Http\Controllers\Api\V1\Organizations\OrganizationController;
 use App\Http\Controllers\Api\V1\Organizations\PermissionController;
 use App\Http\Controllers\Api\V1\Organizations\RoleController;
+use App\Http\Controllers\Api\V1\Payments\PaymentWebhookController;
 use App\Http\Controllers\Api\V1\Platform\PlatformAuditLogController;
 use App\Http\Controllers\Api\V1\Platform\PlatformOrganizationController;
 use App\Http\Controllers\Api\V1\Platform\PlatformUserController;
 use App\Http\Controllers\Api\V1\Platform\SupportSessionController;
+use App\Http\Controllers\Api\V1\Storefront\CatalogController as StorefrontCatalogController;
+use App\Http\Controllers\Api\V1\Storefront\CheckoutController as StorefrontCheckoutController;
+use App\Http\Controllers\Api\V1\Storefront\DomainController as StorefrontDomainController;
+use App\Http\Controllers\Api\V1\Storefront\OrderController as StorefrontOrderController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -46,6 +53,26 @@ Route::middleware('throttle:health')->group(function (): void {
     Route::get('health', [HealthController::class, 'live'])->name('health.live');
     Route::get('health/ready', [HealthController::class, 'ready'])->name('health.ready');
 });
+
+/*
+| Public storefront (Sprint 3): no login and no tenant context. Buyers reach
+| their order only with its access token (X-Order-Token) or a signed link.
+*/
+Route::prefix('storefront')->name('storefront.')->middleware('throttle:storefront')->group(function (): void {
+    Route::get('events', [StorefrontCatalogController::class, 'marketplace'])->name('events.index');
+    Route::get('organizations/{slug}', [StorefrontCatalogController::class, 'organization'])->name('organizations.show');
+    Route::get('organizations/{slug}/events/{eventSlug}', [StorefrontCatalogController::class, 'event'])->name('events.show');
+    Route::post('checkout', [StorefrontCheckoutController::class, 'store'])->middleware('throttle:storefront-checkout')->name('checkout');
+    Route::get('orders/{order}', [StorefrontOrderController::class, 'show'])->name('orders.show');
+    Route::post('orders/{order}/payments', [StorefrontOrderController::class, 'pay'])->middleware('throttle:storefront-checkout')->name('orders.pay');
+    Route::get('orders/{order}/tickets.pdf', [StorefrontOrderController::class, 'ticketsPdf'])->middleware('signed')->name('orders.tickets-pdf');
+    Route::get('domains/resolve', [StorefrontDomainController::class, 'resolve'])->name('domains.resolve');
+    Route::get('domains/tls-allowed', [StorefrontDomainController::class, 'tlsAllowed'])->name('domains.tls-allowed');
+});
+
+// PSP webhooks: authenticated by provider signature, processed asynchronously.
+Route::post('webhooks/payments/{provider}', [PaymentWebhookController::class, 'store'])
+    ->middleware('throttle:webhooks')->where('provider', '[a-z0-9_]{2,30}')->name('webhooks.payments');
 
 /*
 | Authentication. Login endpoints are limited per e-mail + IP; endpoints
@@ -193,6 +220,27 @@ Route::prefix('organizations/{organization}')
             ->middleware('scope:'.ApiScope::ORDERS_READ)->name('reservations.show');
         Route::delete('reservations/{reservation}', [ReservationController::class, 'destroy'])
             ->middleware(['scope:'.ApiScope::ORDERS_CREATE, 'throttle:reservations'])->name('reservations.destroy');
+
+        /*
+        | Orders, refunds and webshop settings (Sprint 3). Mutations need an
+        | Idempotency-Key where money moves; API keys can only read orders.
+        */
+        Route::get('orders', [OrderController::class, 'index'])->middleware('scope:'.ApiScope::ORDERS_READ)->name('orders.index');
+        Route::get('orders/{order}', [OrderController::class, 'show'])->middleware('scope:'.ApiScope::ORDERS_READ)->name('orders.show');
+        Route::post('orders/{order}/refunds', [OrderController::class, 'refund'])->name('orders.refunds.store');
+        Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
+        Route::post('orders/{order}/resend-confirmation', [OrderController::class, 'resend'])->name('orders.resend');
+        Route::post('refunds/{refund}/retry', [OrderController::class, 'retryRefund'])->name('refunds.retry');
+
+        Route::get('branding', [StorefrontSettingsController::class, 'showBranding'])->name('branding.show');
+        Route::put('branding', [StorefrontSettingsController::class, 'updateBranding'])->name('branding.update');
+        Route::get('domains', [StorefrontSettingsController::class, 'domains'])->name('domains.index');
+        Route::post('domains', [StorefrontSettingsController::class, 'storeDomain'])->name('domains.store');
+        Route::post('domains/{domain}/verify', [StorefrontSettingsController::class, 'verifyDomain'])->name('domains.verify');
+        Route::delete('domains/{domain}', [StorefrontSettingsController::class, 'destroyDomain'])->name('domains.destroy');
+        Route::get('commerce-settings', [StorefrontSettingsController::class, 'showCommerce'])->name('commerce-settings.show');
+        Route::put('commerce-settings', [StorefrontSettingsController::class, 'updateCommerce'])->name('commerce-settings.update');
+        Route::post('payment-accounts/sandbox', [StorefrontSettingsController::class, 'storeSandboxAccount'])->name('payment-accounts.sandbox.store');
     });
 
 /*

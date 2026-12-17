@@ -13,7 +13,7 @@
   - Buiten scope: orders, betalingen, tickets en scanning.
 - **Architectuurbesluit:**
   [ADR-0012](../adr/0012-catalog-and-inventory-engine.md), status
-  *Proposed*. Het wacht op akkoord van de eigenaar.
+  *Accepted* (aanvaard door de eigenaar op 2026-12-16, na de merge).
 - **Opgeleverd bij deze sprint:**
   - [Lokale testhandleiding](SPRINT_2_LOCAL_TESTING.md);
   - de bijgewerkte
@@ -422,7 +422,8 @@ Presale-code in de demo: `DEMO-PRESALE`. Promotiecode: `DEMO10`.
 
 ## 10. Open punten en risico's
 
-- **ADR-0012 is Proposed.** De volgende punten wachten op akkoord:
+- **ADR-0012 is aanvaard** (2026-12-16). Daarmee zijn deze punten
+  goedgekeurd:
   - geneste routes;
   - tijden zonder offset als lokale eventtijd;
   - READ COMMITTED voor transacties met row locks;

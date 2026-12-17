@@ -14,6 +14,8 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api': { target: apiTarget, changeOrigin: true },
+      // Sanctum CSRF handshake for checkout on first-party hosts.
+      '/sanctum': { target: apiTarget, changeOrigin: true },
     },
   },
   preview: { port: 5173, strictPort: true },

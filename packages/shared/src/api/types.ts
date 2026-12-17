@@ -242,3 +242,140 @@ export interface EventAvailability {
     on_sale: boolean
   })[]
 }
+
+/* ---------------- Storefront, orders & payments (Sprint 3) ---------------- */
+
+export type OrderStatus = 'pending_payment' | 'paid' | 'partially_refunded' | 'refunded' | 'expired' | 'cancelled'
+export type PaymentStatus = 'created' | 'creation_failed' | 'open' | 'pending' | 'paid' | 'failed' | 'canceled' | 'expired'
+export type IssuedTicketStatus = 'active' | 'refunded' | 'revoked'
+export type RefundStatus = 'requested' | 'processing' | 'refunded' | 'failed'
+export type StorefrontChannel = 'marketplace' | 'organizer_store'
+export type AvailabilityLevel = 'available' | 'limited' | 'sold_out'
+
+export type StorefrontEvent = Resource<'storefront_event', {
+  slug: string
+  organization: { slug: string; name: string } | null
+  name: string
+  description: string | null
+  terms: string | null
+  status: EventStatus
+  starts_at: string
+  ends_at: string
+  doors_open_at: string | null
+  timezone: string
+  currency: string
+  max_tickets_per_order: number | null
+  venue: { name: string; city: string | null; country_code: string | null } | null
+}>
+
+export interface StorefrontBranding {
+  tagline: string | null
+  primary_color: string | null
+  accent_color: string | null
+  support_email: string | null
+}
+
+export interface OrganizerStore {
+  organization: { slug: string; name: string; branding: StorefrontBranding }
+  events: StorefrontEvent[]
+}
+
+export interface StorefrontTicketType {
+  id: string
+  name: string
+  description: string | null
+  category: TicketCategory
+  price_minor: number
+  currency: string
+  min_per_order: number
+  max_per_order: number | null
+  on_sale: boolean
+  availability: AvailabilityLevel
+}
+
+export interface StorefrontEventDetail {
+  event: StorefrontEvent
+  channel: StorefrontChannel | null
+  ticket_types: StorefrontTicketType[]
+}
+
+/** Checkout input: no prices, fees or totals; the server computes them. */
+export interface CheckoutInput {
+  organization: string
+  event_id: string
+  channel: StorefrontChannel
+  items: { ticket_type_id: string; quantity: number }[]
+  promotion_code?: string | null
+  buyer: { email: string; first_name: string; last_name: string }
+  locale?: string
+  organizer_marketing_opt_in?: boolean
+  terms_accepted: boolean
+}
+
+export type StorefrontOrder = Resource<'order', {
+  order_number: string
+  status: OrderStatus
+  currency: string
+  subtotal_minor: number
+  discount_minor: number
+  service_fee_minor: number
+  tax_minor: number
+  total_minor: number
+  refunded_minor: number
+  is_free: boolean
+  locale: string
+  expires_at: string
+  paid_at: string | null
+  buyer: { first_name: string | null; last_name: string | null }
+  event: { id: string; slug: string; name: string; starts_at: string; timezone: string }
+  items: { description: string; quantity: number; unit_price_minor: number; discount_minor: number; service_fee_minor: number; tax_minor: number; line_total_minor: number }[]
+  payment: { id: string; status: PaymentStatus; checkout_url: string | null; attempt: number } | null
+  tickets: { id: string; ticket_number: string; ticket_type: string; status: IssuedTicketStatus; qr_token: string | null }[]
+  tickets_pdf_url: string | null
+}>
+
+export interface CheckoutResult {
+  order: StorefrontOrder
+  access_token: string
+  payment_error: string | null
+}
+
+export type OrderResource = Resource<'order', {
+  order_number: string
+  status: OrderStatus
+  event_id: string
+  event_name: string
+  sales_channel: string
+  customer: { id: string; email: string; first_name: string; last_name: string }
+  currency: string
+  subtotal_minor: number
+  discount_minor: number
+  service_fee_minor: number
+  tax_minor: number
+  total_minor: number
+  refunded_minor: number
+  is_free: boolean
+  expires_at: string
+  paid_at: string | null
+  cancelled_at: string | null
+  created_at: string | null
+}>
+
+export type OrderDetail = Resource<'order', OrderResource['attributes'] & {
+  items: { description: string; category: string; quantity: number; unit_price_minor: number; discount_minor: number; service_fee_minor: number; tax_rate_bp: number; service_fee_tax_rate_bp: number; tax_minor: number; line_total_minor: number }[]
+  payments: { id: string; attempt: number; provider: string; settlement_model: 'platform' | 'organizer'; status: PaymentStatus; amount_minor: number; refunded_minor: number; failure_code: string | null; paid_at: string | null; created_at: string | null }[]
+  refunds: { id: string; kind: 'order' | 'unallocated'; status: RefundStatus; amount_minor: number; reason: string | null; failure_code: string | null; ticket_ids: string[]; completed_at: string | null; created_at: string | null }[]
+  tickets: { id: string; ticket_number: string; ticket_type: string; status: IssuedTicketStatus; issued_at: string; refunded_at: string | null }[]
+  history: { from: string | null; to: string; reason: string | null; actor_type: string | null; at: string | null }[]
+}>
+
+export type RefundResource = Resource<'refund', {
+  kind: 'order' | 'unallocated'
+  status: RefundStatus
+  amount_minor: number
+  currency: string
+  reason: string | null
+  failure_code: string | null
+  completed_at: string | null
+  created_at: string | null
+}>

@@ -7,6 +7,7 @@ import ApiKeysPanel from '../components/ApiKeysPanel.vue'
 import EventsPanel from '../components/EventsPanel.vue'
 import InvitationsPanel from '../components/InvitationsPanel.vue'
 import MembersPanel from '../components/MembersPanel.vue'
+import OrdersPanel from '../components/OrdersPanel.vue'
 
 const props = defineProps<{ id: string }>()
 const { t } = useI18n()
@@ -18,6 +19,7 @@ const error = ref<unknown>(null)
 // authorised again server-side.
 const tabs = computed(() => [
   { key: 'events', permission: 'events.view' },
+  { key: 'orders', permission: 'orders.view' },
   { key: 'members', permission: 'members.view' },
   { key: 'invitations', permission: 'members.view' },
   { key: 'apiKeys', permission: 'api_credentials.view' },
@@ -75,6 +77,10 @@ watch(() => props.id, async (id) => {
       </nav>
       <EventsPanel
         v-if="active === 'events'"
+        :organization-id="id"
+      />
+      <OrdersPanel
+        v-else-if="active === 'orders'"
         :organization-id="id"
       />
       <MembersPanel

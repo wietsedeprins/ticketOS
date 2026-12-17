@@ -126,6 +126,107 @@ final class ReservationService
     }
 
     /**
+     * Converts a holding reservation inside the caller's transaction (the
+     * order flow, which already holds the order lock). Returns false when the
+     * reservation is no longer holding; the caller then tries reclaim().
+     */
+    public function convertInTransaction(int $reservationId): bool
+    {
+        $this->assertInTransaction();
+        $locked = $this->lockReservation($reservationId);
+        if ($locked === null || ! $locked->isHolding(Carbon::now())) {
+            return false;
+        }
+        $this->convertLocked($locked);
+
+        return true;
+    }
+
+    /**
+     * A payment was confirmed after its reservation had already expired or
+     * been released (ADR-0013 §5). Sells the same quantities again if, and
+     * only if, the stock (and the promotion's usage limit) still allows it;
+     * all-or-nothing. On false the caller refunds the payment instead.
+     */
+    public function reclaim(int $reservationId): bool
+    {
+        $this->assertInTransaction();
+        $locked = $this->lockReservation($reservationId);
+        if ($locked === null) {
+            return false;
+        }
+        if ($locked->status === ReservationStatus::Converted) {
+            return true;
+        }
+        if ($locked->status === ReservationStatus::Active) {
+            // Past expires_at but not yet expired by the job: the stock is
+            // still held for this reservation, so it can be sold as is.
+            $this->convertLocked($locked);
+
+            return true;
+        }
+
+        try {
+            DB::transaction(function () use ($locked): void {
+                $items = $this->itemsOf($locked);
+                foreach ($this->lockInventories($items->pluck('inventory_id')->all()) as $inventory) {
+                    $quantity = (int) $items->where('inventory_id', $inventory->id)->sum('quantity');
+                    $sold = DB::table('inventory')->where('id', $inventory->id)
+                        ->whereRaw('reserved_quantity + sold_quantity + ? <= total_quantity', [$quantity])
+                        ->update(['sold_quantity' => DB::raw('sold_quantity + '.$quantity), 'version' => DB::raw('version + 1'), 'updated_at' => Carbon::now()]);
+                    if ($sold !== 1) {
+                        throw new ReclaimFailed;
+                    }
+                }
+                if ($locked->promotion_id !== null) {
+                    Promotion::query()->withoutGlobalScope('tenant')->whereKey($locked->promotion_id)->lockForUpdate()->first();
+                    $claimed = DB::table('promotions')->where('id', $locked->promotion_id)
+                        ->where(static fn ($q) => $q->whereNull('usage_limit')->orWhereColumn('usage_count', '<', 'usage_limit'))
+                        ->update(['usage_count' => DB::raw('usage_count + 1'), 'updated_at' => Carbon::now()]);
+                    if ($claimed !== 1) {
+                        throw new ReclaimFailed;
+                    }
+                }
+                $locked->forceFill(['status' => ReservationStatus::Converted, 'converted_at' => Carbon::now()])->save();
+            });
+        } catch (ReclaimFailed) {
+            return false;
+        }
+
+        Log::info('reservation.reclaimed', ['organization_id' => $locked->organization_id, 'reservation' => $locked->public_id]);
+
+        return true;
+    }
+
+    /**
+     * Gives sold tickets back to the pool (refund/cancellation of tickets).
+     * Runs inside the caller's transaction.
+     *
+     * @param  array<int, int>  $quantitiesByTicketType  ticket_type_id => quantity
+     */
+    public function returnSold(array $quantitiesByTicketType): void
+    {
+        $this->assertInTransaction();
+        if ($quantitiesByTicketType === []) {
+            return;
+        }
+        $inventories = Inventory::query()->withoutGlobalScope('tenant')
+            ->whereIn('ticket_type_id', array_keys($quantitiesByTicketType))->pluck('id', 'ticket_type_id');
+
+        foreach ($this->lockInventories($inventories->values()->all()) as $inventory) {
+            $quantity = $quantitiesByTicketType[$inventory->ticket_type_id] ?? 0;
+            if ($quantity < 1) {
+                continue;
+            }
+            $updated = DB::table('inventory')->where('id', $inventory->id)->where('sold_quantity', '>=', $quantity)
+                ->update(['sold_quantity' => DB::raw('sold_quantity - '.$quantity), 'version' => DB::raw('version + 1'), 'updated_at' => Carbon::now()]);
+            if ($updated !== 1) {
+                throw new LogicException("Inventory invariant would be violated for inventory {$inventory->id}.");
+            }
+        }
+    }
+
+    /**
      * Expires due reservations. Safe to run concurrently (scheduler, manual
      * command, lazy expiry on read): each reservation is released once.
      *
@@ -514,6 +615,23 @@ final class ReservationService
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
+    }
+
+    private function convertLocked(Reservation $locked): void
+    {
+        $items = $this->itemsOf($locked);
+        foreach ($this->lockInventories($items->pluck('inventory_id')->all()) as $inventory) {
+            $quantity = (int) $items->where('inventory_id', $inventory->id)->sum('quantity');
+            $this->applyDelta($inventory->id, -$quantity, $quantity);
+        }
+        $locked->forceFill(['status' => ReservationStatus::Converted, 'converted_at' => Carbon::now()])->save();
+    }
+
+    private function assertInTransaction(): void
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('This inventory operation runs inside the caller\'s transaction.');
+        }
     }
 
     private function lockReservation(int $reservationId): ?Reservation

@@ -41,6 +41,7 @@ final class DatabaseSeeder extends Seeder
             $this->command?->info('Demo tenants already present; skipping.');
             // Catalog data (Sprint 2) is added to existing demo tenants too.
             $this->call(DemoCatalogSeeder::class);
+            $this->call(DemoCommerceSeeder::class);
 
             return;
         }
@@ -68,6 +69,7 @@ final class DatabaseSeeder extends Seeder
         $this->command?->info('Seeded demo organizations A and B and platform accounts (password: '.self::DEMO_PASSWORD.').');
 
         $this->call(DemoCatalogSeeder::class);
+        $this->call(DemoCommerceSeeder::class);
     }
 
     private function user(string $name, string $email, bool $mfa = false): User
