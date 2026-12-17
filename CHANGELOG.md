@@ -59,6 +59,9 @@ versies volgen sprints tot de eerste release.
 ### Gewijzigd
 - Foutcode bij hergebruik van een idempotency key in orders en refunds
   is `idempotency_key_conflict`, zoals bij reservaties.
+- Checkout met een Idempotency-Key die geen UUID is geeft een eigen,
+  correcte melding (NL/FR/EN) in plaats van de melding van de
+  reservatie-API.
 - `.env.example`: storefront-, sandbox-PSP-, webhook- en
   commerce-variabelen.
 
