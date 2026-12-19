@@ -14,7 +14,7 @@
   "dependencies": {
     "@ticketos/shared": "*",
     "vue": "^3.5.47",
-    "vue-i18n": "^11.4.29",
+    "vue-i18n": "^11.5.2",
     "vue-router": "^5.7.1"
   }
 }
